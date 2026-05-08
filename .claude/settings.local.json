@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__shrimp-task-manager__init_project_rules",
+      "mcp__shrimp-task-manager__process_thought"
+    ]
+  },
+  "enabledMcpjsonServers": [
+    "context7",
+    "shrimp-task-manager"
+  ]
+}
