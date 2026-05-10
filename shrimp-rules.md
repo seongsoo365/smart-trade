@@ -42,6 +42,10 @@ trade-plan/              # 설계 스펙 (수정 금지)
 - 에이전트 공통 로직은 `src/shared/`에만 둔다
 - 에이전트별 로직은 각 `src/agents/<name>/` 내부에서만 구현한다
 - `trade-plan/` 폴더의 파일은 참고용이며 수정하지 않는다
+- `shrimp_data/` — Shrimp Task Manager 내부 데이터 디렉토리. 절대 수정·삭제 금지
+- `.claude/` — Claude Code 설정·메모리 디렉토리. 절대 수정 금지
+- `.mcp.json` — MCP 서버 설정 파일. 사용자 명시적 승인 없이 수정 금지
+- `docs/ROADMAP.md` — 구현 우선순위 기준 문서. 새 기능 구현 전 반드시 참조, 수정 금지
 
 ---
 
@@ -227,6 +231,8 @@ export const TRAILING_STOP = {
 - **`trade-plan/` 폴더 파일 수정** — 설계 스펙은 읽기 전용
 - **중복 주문 없이 KIS API 호출** — 반드시 Valkey `SET NX` 락 획득 후 주문
 - **새 npm 패키지 설치 시 사용자 확인 없이 진행** — 기술 스택에 없는 패키지는 먼저 사용자에게 묻기
+- **`shrimp_data/`, `.claude/`, `.mcp.json` 임의 수정** — 인프라·도구 설정 파일은 손대지 않는다
+- **`docs/ROADMAP.md` 무시하고 구현 순서 임의 결정** — 반드시 ROADMAP 우선순위를 따를 것
 
 ---
 
@@ -254,6 +260,20 @@ export const TRAILING_STOP = {
                    → OPEN 전환 시 risk_events 기록
                    → OPEN 상태에서 주문 요청 오면 즉시 거부
                    → Telegram 알림 발송
+```
+
+### 새 에이전트 구현 시작 순서
+
+새 에이전트를 처음 구현할 때 반드시 아래 순서를 따를 것:
+
+```
+1. docs/ROADMAP.md 확인 → 현재 단계의 우선 구현 대상인지 검증
+2. trade-plan/<에이전트명>.md 정독 → 입력/출력 계약 파악
+3. src/shared/types/<관련>.ts 에 인터페이스 정의 (코드 작성 전 가장 먼저)
+4. src/shared/<외부서비스>/ 클라이언트 구현 (해당 에이전트에 필요한 경우)
+5. src/agents/<name>/ 에이전트 로직 구현
+6. ecosystem.config.js 에 PM2 프로세스 항목 등록
+7. podman-compose.yml 환경 변수에 새 스트림 키 추가 (필요 시)
 ```
 
 ### 모호한 명세 해석 기준

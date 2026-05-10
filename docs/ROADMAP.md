@@ -20,6 +20,7 @@
 11. [마일스톤 체크리스트](#11-마일스톤-체크리스트)
 12. [긴급 리스크 대응 계획](#12-긴급-리스크-대응-계획)
 13. [개발 가이드라인 및 코딩 표준](#13-개발-가이드라인-및-코딩-표준)
+14. [테스트 전략 및 도구](#14-테스트-전략-및-도구)
 
 ---
 
@@ -180,6 +181,10 @@ Phase 5 (2주)  → 실전 전환 + 운영 안정화
 }
 ```
 
+- [ ] `[S]` Vitest 설치 및 `vitest.config.ts` 초기 설정
+- [ ] `[S]` **Playwright MCP 설치** 및 `tests/e2e/` 디렉토리 구조 초기화
+  - `tests/unit/`, `tests/integration/`, `tests/e2e/`, `tests/e2e/screenshots/` 디렉토리 생성
+
 ### 완료 기준 (Definition of Done)
 
 - [ ] `node -v` → v22.x.x 출력
@@ -189,6 +194,7 @@ Phase 5 (2주)  → 실전 전환 + 운영 안정화
 - [ ] Gemini API 키 `.env` 파일에 저장 완료
 - [ ] `tsc --version` → TypeScript 5.x 출력
 - [ ] `.env` 파일이 `.gitignore`에 포함되어 있어 Git에 커밋되지 않음
+- [ ] `tests/e2e/` 디렉토리 구조 존재 확인 및 Playwright MCP 설치 완료
 
 ---
 
@@ -213,7 +219,8 @@ Podman Compose로 전체 인프라 컨테이너를 구동하고, PostgreSQL DB �
 - [ ] `[S]` Prometheus 컨테이너 구성 — 포트 9090, `prometheus.yml` 마운트
 - [ ] `[S]` Loki 컨테이너 구성 — 포트 3100
 - [ ] `[S]` Nginx 컨테이너 구성 — 포트 80/443, `nginx.conf` 마운트
-- [ ] `[S]` `podman-compose up -d` 실행 후 전체 컨테이너 `healthy` 상태 확인
+- [ ] `[S]` `podman-compose up -d` 실행
+- [ ] `[S]` **[테스트]** Vitest: `podman-compose ps` 결과 파싱 — 6개 서비스 전체 `healthy` 상태 자동 검증
 
 #### 5.2 PostgreSQL DB 스키마
 
@@ -245,20 +252,36 @@ export const orders = pgTable('orders', {
 - [ ] `[M]` `portfolio_snapshots` 테이블 스키마 정의 (15분 주기 스냅샷)
 - [ ] `[M]` `risk_events` 테이블 스키마 정의 (Circuit Breaker, 긴급청산 로그)
 - [ ] `[M]` Drizzle 마이그레이션 파일 생성 (`drizzle-kit generate`) 및 적용 (`drizzle-kit migrate`)
+- [ ] `[M]` **[테스트]** Vitest integration: `orders` / `portfolio_snapshots` / `risk_events` CRUD 통합 테스트
+  - NOT NULL 제약 조건 위반 시 오류 반환 확인
+  - UUID 자동 생성 확인
+  - `status` 컬럼 허용값 외 삽입 시 오류 확인
 - [ ] `[S]` DB 연결 테스트 스크립트 작성 (`src/scripts/test-db-connection.ts`)
 
-#### 5.3 Valkey 연결 및 Stream 검증
+#### 5.3 KIS API 모의투자 계정 연결 검증
+
+- [ ] `[M]` 🔴 KIS API 인증 토큰 발급 스크립트 작성 (`src/scripts/test-kis-auth.ts`)
+- [ ] `[M]` **[테스트]** KIS REST API 실제 호출 검증 (Mock 금지 — 모의 계정 실제 엔드포인트 사용)
+  - 토큰 발급 성공 확인
+  - 잔고 조회 (`GET /uapi/domestic-stock/v1/trading/inquire-balance`) 성공 확인
+  - 응답 스키마가 예상 타입과 일치하는지 확인
+
+#### 5.4 Valkey 연결 및 Stream 검증
 
 - [ ] `[M]` 🔴 `ioredis` (또는 `iovalkey`) 패키지 설치 및 Valkey 연결 클래스 작성
 - [ ] `[S]` Valkey 연결 헬스체크 스크립트 (`PING` → `PONG` 확인)
-- [ ] `[M]` Valkey Stream `XADD` / `XREAD` / `XREADGROUP` 기본 동작 검증
-  - `market-analysis` 스트림 생성 및 읽기 테스트
-  - `news-signals` 스트림 생성 및 읽기 테스트
-  - `stock-selection` 스트림 생성 및 읽기 테스트
-  - `trading-orders` 스트림 생성 및 읽기 테스트
-- [ ] `[S]` Valkey `SET NX` 분산 락 기본 동작 검증 스크립트
+- [ ] `[M]` Valkey Stream `XADD` / `XREAD` / `XREADGROUP` 기본 동작 구현
+  - `market-analysis` 스트림 생성 및 읽기
+  - `news-signals` 스트림 생성 및 읽기
+  - `stock-selection` 스트림 생성 및 읽기
+  - `trading-orders` 스트림 생성 및 읽기
+- [ ] `[M]` **[테스트]** Vitest integration: producer → consumer 왕복 메시지 통합 테스트 (실제 Valkey 인스턴스 사용)
+  - `XADD`로 발행한 메시지를 `XREADGROUP`으로 consumer group에서 수신 확인
+  - ACK 처리 후 pending 목록에서 제거 확인
+- [ ] `[S]` Valkey `SET NX` 분산 락 기본 동작 구현
+- [ ] `[S]` **[테스트]** Vitest: `SET NX` 동시 호출 시 1건만 성공함을 확인 (실제 Valkey 인스턴스)
 
-#### 5.4 PM2 기본 구성
+#### 5.5 PM2 기본 구성
 
 - [ ] `[M]` `ecosystem.config.js` 기본 구조 작성 (에이전트 5개 프로세스 정의)
 
@@ -275,10 +298,11 @@ module.exports = {
 };
 ```
 
+- [ ] `[S]` **[테스트]** `pm2 start --no-daemon`으로 더미 프로세스 정상 기동 후 `pm2 list`로 `online` 상태 확인
 - [ ] `[S]` PM2 시작 프로그램 등록 (`pm2 startup`) 확인
 - [ ] `[S]` PM2 로그 경로 설정 (`~/.pm2/logs/`)
 
-#### 5.5 시크릿 및 환경변수 관리
+#### 5.6 시크릿 및 환경변수 관리
 
 - [ ] `[S]` `.env` 스키마 파일 정의 (예: `src/config/env.ts` — Zod로 환경변수 파싱 및 검증)
 - [ ] `[S]` 모의투자 / 실전 투자 환경 분리 (`KIS_MODE=paper | live` 환경변수)
@@ -287,9 +311,11 @@ module.exports = {
 
 - [ ] `podman-compose ps` — 6개 서비스 모두 `running` 상태
 - [ ] `psql smart_trade` 접속 후 `orders`, `portfolio_snapshots`, `risk_events` 테이블 존재 확인
-- [ ] Valkey Stream `XADD` / `XREADGROUP` 테스트 스크립트 성공
+- [ ] Valkey Stream `XADD` / `XREADGROUP` 통합 테스트 통과
+- [ ] KIS 모의투자 API 잔고 조회 실제 호출 성공 확인
 - [ ] `ecosystem.config.js` lint 통과
 - [ ] 환경변수 로드 시 누락된 필수 키 있으면 즉시 프로세스 종료 확인
+- [ ] **[Phase 1 완료 게이트]** Playwright MCP로 Grafana(`:3000`) 접속 → 기본 대시보드 렌더링 스크린샷 확인 (`tests/e2e/screenshots/phase-1/grafana-basic.png`)
 
 ---
 
@@ -335,6 +361,7 @@ src/
 - [ ] `[L]` 🔴 `src/shared/types/trading.types.ts` — `TradingOrderMessage`, `SellReason` 타입
 - [ ] `[M]` `src/shared/types/risk.types.ts` — `RiskLevel`, `CircuitBreakerState` 타입
 - [ ] `[S]` `src/shared/types/index.ts` — 전체 타입 re-export
+- [ ] `[S]` **[테스트]** `tsc --noEmit` 통과 확인, ESLint `@typescript-eslint/no-explicit-any` 규칙 위반 0건 확인
 
 > **주의**: `any` 타입 사용 금지. 미확정 구조는 `unknown`으로 선언 후 타입 가드로 좁힌다.
 
@@ -346,6 +373,10 @@ src/
 - [ ] `[L]` 🔴 `src/shared/valkey/stream-consumer.ts` — `StreamConsumer<T>` 클래스
   - `XREADGROUP` 기반 consumer group 처리
   - ACK / NACK, Dead Letter Queue 처리 포함
+- [ ] `[L]` **[테스트]** Vitest integration: `StreamProducer` → `StreamConsumer` 왕복 테스트 (실제 Valkey 인스턴스)
+  - JSON 직렬화·역직렬화 무결성 확인
+  - Consumer group ACK 처리 후 pending 목록 0건 확인
+  - 잘못된 페이로드 수신 시 NACK 후 Dead Letter Queue 이동 확인
 - [ ] `[M]` Valkey 연결 풀 싱글톤 (`src/shared/valkey/connection.ts`)
 - [ ] `[M]` Stream 이름 상수 정의
 
@@ -364,6 +395,7 @@ export const STREAMS = {
 - [ ] `[M]` 🔴 Gemini API Rate Limiter 큐 설정 (`src/shared/bullmq/gemini-queue.ts`)
   - `max: 14` (15 RPM 대비 안전 마진), `duration: 60000` ms
   - 일일 1,500 RPD 추적 카운터 (Valkey에 저장)
+- [ ] `[M]` **[테스트]** Vitest: 14개 job을 1분 내 순서대로 처리하고, 15번째 job이 1분 경과 후에만 처리됨을 `performance.now()` timing assertion으로 검증
 - [ ] `[M]` 🔴 KIS API Rate Limiter 큐 설정 (`src/shared/bullmq/kis-queue.ts`)
   - 모의투자: `max: 4`, `duration: 1000` ms (5 TPS 대비 안전 마진)
   - 실전: `max: 18`, `duration: 1000` ms (20 TPS 대비 안전 마진)
@@ -375,14 +407,19 @@ export const STREAMS = {
   - 상태: `CLOSED → OPEN (연속 실패 3회) → HALF_OPEN (1분 후) → CLOSED`
   - 상태 변경 시 Valkey에 영속화 (프로세스 재시작 후에도 유지)
   - 상태 변경 시 Telegram + Discord 알림 발송
+- [ ] `[M]` **[테스트]** Vitest unit: Circuit Breaker 상태 전이 전체 시나리오 검증
+  - 연속 실패 3회 → `CLOSED` → `OPEN` 전환 확인
+  - `OPEN` 상태에서 60,000ms 경과 후 → `HALF_OPEN` 전환 확인 (타이머 Mock)
+  - `HALF_OPEN`에서 성공 1회 → `CLOSED` 복귀 확인
+  - Valkey 영속화: 프로세스 재시작 후 상태 복원 확인 (실제 Valkey)
 - [ ] `[M]` Circuit Breaker 상태 조회 API 엔드포인트 (Fastify)
-- [ ] `[M]` Circuit Breaker 단위 테스트 (상태 전이 시나리오 전체 검증)
 
 #### 6.5 로깅 시스템
 
 - [ ] `[M]` 🔴 `src/shared/logger/index.ts` — Pino + Loki transport 연동
   - 에이전트 이름을 `label`로 포함하여 Grafana에서 필터링 가능하도록
   - 로그 레벨: `debug` (개발) / `info` (운영)
+- [ ] `[S]` **[테스트]** 테스트 로그 발송 후 Loki Push API (`http://localhost:3100/loki/api/v1/push`) 응답 200 확인
 - [ ] `[S]` Grafana 대시보드에서 Loki 데이터소스 연결 확인
 
 #### 6.6 알림 시스템
@@ -390,7 +427,9 @@ export const STREAMS = {
 - [ ] `[M]` 🔴 `src/shared/notifier/telegram.ts` — node-telegram-bot-api 연동
   - 주문 체결, 손절, Circuit Breaker, 긴급청산, 일별 리포트 메시지 포맷
   - 텔레그램 봇 명령어 처리: `/status`, `/positions`, `/halt`, `/resume`, `/liquidate_all`, `/report today`
+- [ ] `[M]` **[테스트]** 실제 Telegram 봇으로 테스트 메시지 발송 → 실제 채팅방에서 수신 확인 (Mock 금지)
 - [ ] `[M]` 🔴 `src/shared/notifier/discord.ts` — Discord Webhook 연동
+- [ ] `[M]` **[테스트]** 실제 Discord Webhook으로 테스트 메시지 발송 → 실제 채널에서 수신 확인 (Mock 금지)
 - [ ] `[S]` `src/shared/notifier/email.ts` — 손절/Circuit Breaker/긴급청산/월별 리포트 이메일
 - [ ] `[S]` `src/shared/notifier/index.ts` — 이벤트별 채널 라우팅
 
@@ -407,10 +446,11 @@ export const STREAMS = {
 
 - [ ] `tsc --noEmit` 오류 0건
 - [ ] ESLint `@typescript-eslint/no-explicit-any` 규칙 위반 0건
-- [ ] BullMQ Rate Limiter 단위 테스트 — Gemini 15 RPM 초과 시 큐 대기 확인
+- [ ] BullMQ Rate Limiter timing 테스트 통과 — Gemini 15번째 job이 1분 내 처리되지 않음 확인
 - [ ] Circuit Breaker 상태 전이 단위 테스트 통과 (CLOSED → OPEN → HALF_OPEN → CLOSED)
-- [ ] Valkey Stream 통합 테스트 — Producer가 발행한 메시지를 Consumer가 수신 확인
-- [ ] Telegram 테스트 메시지 발송 성공
+- [ ] Valkey Stream 통합 테스트 통과 — Producer가 발행한 메시지를 Consumer가 수신 확인
+- [ ] Telegram + Discord 실제 테스트 메시지 수신 성공
+- [ ] **[Phase 2 완료 게이트]** Playwright MCP로 Grafana Loki 패널에서 테스트 로그 조회 시각 확인 (`tests/e2e/screenshots/phase-2/grafana-loki-logs.png`)
 
 ---
 
@@ -444,6 +484,8 @@ export const STREAMS = {
 팀원5 (매매 처리)  ←── 팀원4 완료 후 + KIS WebSocket 검증 완료 후
 ```
 
+> **테스트 원칙**: 모든 구현 태스크는 바로 다음 줄의 `[테스트]` 태스크와 쌍을 이룬다. 테스트 통과 전에는 다음 구현 태스크로 진행하지 않는다.
+
 ---
 
 ### 7.1 팀원1 — 시황 분석 에이전트 (1.5주)
@@ -454,17 +496,26 @@ export const STREAMS = {
 
 - [ ] `[M]` 🔴 node-cron 스케줄 등록 (`07:50`, `08:00`, `08:30`)
 - [ ] `[M]` 해외 지수 수집 모듈 (DOW, S&P500, NASDAQ, VIX) — Yahoo Finance API
+- [ ] `[S]` **[테스트]** Vitest: Yahoo Finance API 실제 호출 성공 확인 (Mock 금지) — DOW/S&P500/NASDAQ/VIX 응답 필드 존재 확인
 - [ ] `[M]` 아시아 선물 수집 모듈 (코스피200 야간선물, 닛케이, 항셍)
 - [ ] `[M]` 환율 수집 모듈 (USD/KRW, JPY/KRW, EUR/KRW, DXY) — 한국은행 API
+- [ ] `[S]` **[테스트]** Vitest: 한국은행 API 실제 호출 성공 확인 (Mock 금지) — USD/KRW 환율값 숫자형 응답 확인
 - [ ] `[S]` 원자재 수집 모듈 (WTI, 금, 구리)
 - [ ] `[S]` 채권 금리 수집 모듈 (미 10년물/2년물, 한국 국고채)
 - [ ] `[M]` DART API 당일 공시 수집 모듈 (07:50 ~ 08:20 범위)
+- [ ] `[S]` **[테스트]** Vitest: DART API 실제 호출 성공 확인 (Mock 금지) — 당일 공시 목록 배열 응답 확인
 - [ ] `[L]` 🔴 `market_score` 계산 로직
   ```
   market_score = (해외지수 × 0.35) + (선물gap × 0.30) + (환율 × 0.15) + (섹터 × 0.10) + (뉴스 × 0.10)
   ```
+- [ ] `[M]` **[테스트]** Vitest unit: `market_score` 경계값 단위 테스트
+  - 모든 입력 최대값 → `+100` 출력 확인
+  - 모든 입력 최소값 → `-100` 출력 확인
+  - 입력 0 → `0` 출력 확인
+  - 가중치 합산이 정확히 1.0임을 상수 검증으로 확인
 - [ ] `[M]` `marketDirectionLabel` 분류 로직 (`STRONG_BULL | BULL | NEUTRAL | BEAR | STRONG_BEAR`)
 - [ ] `[M]` `PreMarketAnalysis` JSON 직렬화 후 Valkey Stream `XADD`
+- [ ] `[S]` **[테스트]** Vitest integration: `PreMarketAnalysis` JSON 발행 → consumer 측 수신 및 타입 가드 통과 확인 (실제 Valkey)
 - [ ] `[S]` 08:45 이상 감지 시 Telegram 알림 발송
 
 #### 장중 시황 분석 (IntraMarketAnalysis)
@@ -478,6 +529,10 @@ export const STREAMS = {
   risk_level = (VIX × 0.20) + (ADR역전 × 0.25) + (외국인순매도강도 × 0.25) + (베이시스음전 × 0.15) + (이상거래량종목수 × 0.15)
   → LOW / MEDIUM / HIGH / CRITICAL
   ```
+- [ ] `[M]` **[테스트]** Vitest unit: 리스크 레벨 산출 경계값 테스트
+  - 각 입력을 최대로 설정했을 때 `CRITICAL` 반환 확인
+  - 가중치 합산 1.0 상수 검증
+  - `LOW` / `MEDIUM` / `HIGH` / `CRITICAL` 각 임계값 경계 테스트
 - [ ] `[M]` 이벤트 트리거 감지 (지수 ±2% 돌파, 외국인 1,000억 순매도)
 - [ ] `[M]` `IntraMarketAnalysis` Stream 발행 (매 5분)
 
@@ -488,12 +543,14 @@ export const STREAMS = {
 - [ ] `[M]` 섹터별 등락률 랭킹 산출
 - [ ] `[L]` 익일 시장 예측 모델 (252거래일 데이터 기반 앙상블)
 - [ ] `[M]` `PostMarketAnalysis` Stream 발행
+- [ ] `[S]` **[테스트]** Vitest integration: `PostMarketAnalysis` JSON 발행 → consumer 측 수신 및 타입 가드 통과 확인 (실제 Valkey)
 
-#### 팀원1 테스트
+#### 팀원1 완료 기준
 
-- [ ] `[M]` 각 외부 API 수집 모듈 단위 테스트 (API 응답 모킹)
-- [ ] `[M]` `market_score` 계산 로직 단위 테스트 (경계값 포함)
-- [ ] `[S]` Stream 발행 통합 테스트
+- [ ] PreMarket / IntraMarket / PostMarket 3종 보고서 자동 발행 확인
+- [ ] 외부 API 실제 호출 테스트 전부 통과 (Yahoo Finance, 한국은행, DART)
+- [ ] `market_score` 경계값 단위 테스트 통과
+- [ ] Stream 발행 통합 테스트 통과
 
 ---
 
@@ -511,6 +568,7 @@ export const STREAMS = {
   - 통신사 RSS (0.75) — 연합뉴스
   - 포털 금융 API (0.6)
 - [ ] `[M]` 뉴스 중복 제거 — Valkey에 URL 해시 캐시 (`SET NX`, TTL 24시간)
+- [ ] `[M]` **[테스트]** Vitest integration: 동일 URL을 두 번 수집 시도했을 때 두 번째가 무시됨 확인 (실제 Valkey 인스턴스)
 - [ ] `[M]` 뉴스 수집 주기 스케줄러
   - 장중 09:00~15:30: 5분 주기
   - 프리마켓 08:00~09:00: 10분 주기
@@ -521,6 +579,13 @@ export const STREAMS = {
 - [ ] `[L]` 🔴 `src/agents/agent2-news-analysis/gemini-client.ts` — Gemini 2.0 Flash 클라이언트
   - BullMQ Rate Limiter 큐를 통해서만 호출 (직접 호출 금지)
   - 요청 페이로드 검사: 민감 정보 포함 여부 사전 검증 함수 구현
+- [ ] `[M]` **[테스트]** Vitest: Gemini API 실제 호출 → `NewsAnalysisResult` 스키마 검증 (Mock 금지)
+  - `newsScore` 필드가 `-100 ~ +100` 범위 내 숫자임을 확인
+  - `urgentAlertType`이 `'SURGE' | 'CRASH' | null` 중 하나임을 확인
+- [ ] `[M]` **[테스트]** Vitest unit: 페이로드 민감 정보 스캔 함수 검증
+  - 계좌번호 패턴 문자열이 페이로드에 포함될 때 호출 거부 확인
+  - API 키 패턴 문자열 포함 시 호출 거부 확인
+  - 민감 정보 없는 정상 페이로드는 통과 확인
 - [ ] `[M]` 뉴스 감성 분석 프롬프트 작성 (한국어 금융 특화)
 - [ ] `[M]` 감성 분류 로직 (`STRONG_POSITIVE | POSITIVE | NEUTRAL | NEGATIVE | STRONG_NEGATIVE`)
 - [ ] `[M]` 투자 의미 해석 프롬프트 (주요 뉴스만 호출)
@@ -528,6 +593,9 @@ export const STREAMS = {
 - [ ] `[M]` 🔴 Gemini 한도 초과 시 키워드 기반 규칙 감성 분석 폴백 구현
   - 급등 트리거 키워드: `어닝 서프라이즈`, `대규모 계약`, `신약 승인`, `지수 편입` 등
   - 급락 트리거 키워드: `실적 쇼크`, `리콜`, `과징금`, `횡령`, `유상증자` 등
+- [ ] `[M]` **[테스트]** Vitest unit: Gemini Rate Limiter 한도 초과 상황 시뮬레이션 → 키워드 폴백 분석기가 자동 호출됨 확인
+  - 각 급등 트리거 키워드 입력 시 `POSITIVE` 이상 감성 반환 확인
+  - 각 급락 트리거 키워드 입력 시 `NEGATIVE` 이하 감성 반환 확인
 
 #### 급등락 트리거 감지
 
@@ -538,14 +606,19 @@ export const STREAMS = {
 
 - [ ] `[M]` 🔴 종목별 `newsScore` (-100 ~ +100) 계산 로직
   - `newsScore < -30` → 당일 매매 제외 패널티 (-20점) 플래그 포함
+- [ ] `[M]` **[테스트]** Vitest unit: `newsScore` 경계값 및 패널티 적용 검증
+  - `newsScore = -31` 입력 시 패널티 플래그 `true` 반환 확인
+  - `newsScore = -30` 입력 시 패널티 플래그 `false` 반환 확인 (경계값)
 - [ ] `[M]` `NewsSignalPackage` JSON 조립 후 Valkey Stream `XADD`
+- [ ] `[S]` **[테스트]** Vitest integration: `NewsSignalPackage` JSON 발행 → consumer 수신 및 타입 가드 통과 확인 (실제 Valkey)
 - [ ] `[S]` Valkey Cache에 종목별 최신 newsScore 저장 (TTL 1시간)
 
-#### 팀원2 테스트
+#### 팀원2 완료 기준
 
-- [ ] `[M]` 폴백 감성 분석 단위 테스트 (각 트리거 키워드별 결과 검증)
-- [ ] `[M]` Gemini Rate Limiter 통합 테스트 (15 RPM 초과 시 큐 대기 확인)
-- [ ] `[S]` 뉴스 중복 제거 단위 테스트
+- [ ] Gemini API 실제 호출 및 스키마 검증 테스트 통과
+- [ ] 페이로드 민감 정보 스캔 함수 단위 테스트 통과
+- [ ] Rate Limiter 폴백 동작 테스트 통과
+- [ ] 뉴스 중복 제거 통합 테스트 통과
 
 ---
 
@@ -560,6 +633,8 @@ export const STREAMS = {
   - 공매도 잔고 비율 15% 초과 종목
   - 뉴스 분석에서 횡령/배임/수사 플래그 감지 종목
 - [ ] `[M]` 블랙리스트 Valkey 캐시 저장 (TTL 24시간, 07:00 갱신)
+- [ ] `[M]` **[테스트]** Vitest integration: 블랙리스트에 등록된 종목이 `StockSelectionResult`에서 반드시 제외됨 확인 (실제 Valkey)
+  - KRX 관리종목 코드 삽입 후 선정 로직 실행 → 결과 목록에 해당 코드 없음 확인
 - [ ] `[S]` 블랙리스트 갱신 완료 Telegram 알림
 
 #### Hard Filter
@@ -569,6 +644,11 @@ export const STREAMS = {
   - 코스피 시가총액 > 1,000억원 / 코스닥 > 500억원
   - ATR(14) / 현재가 < 8%
   - 주가 > 1,000원
+- [ ] `[M]` **[테스트]** Vitest unit: Hard Filter 각 조건별 통과/차단 케이스 검증 (경계값 포함)
+  - 5일 평균 거래량 정확히 500,000주 → 통과 확인 (경계값)
+  - 5일 평균 거래량 499,999주 → 차단 확인 (경계값 미만)
+  - ATR/현재가 정확히 8% → 차단 확인 (경계값)
+  - 주가 1,000원 → 통과, 999원 → 차단 확인
 
 #### 스코어링 시스템
 
@@ -578,21 +658,30 @@ export const STREAMS = {
   ```
   - 각 카테고리 0~100점 정규화
   - `newsScore < -30` → TotalScore -20점 패널티 적용
+- [ ] `[M]` **[테스트]** Vitest unit: `TotalScore` 계산 검증
+  - 가중치 합산이 정확히 1.0임을 상수 검증
+  - 모든 카테고리 100점 입력 → `TotalScore` 100점 출력 확인
+  - `newsScore = -31` 입력 시 최종 점수에 -20 패널티 반영 확인
+  - 각 카테고리 정규화 결과가 0~100 범위 내임을 검증
 - [ ] `[M]` 섹터 분산 규칙 검증
   - 동일 섹터 최대 30%
   - 10종목 이상 선정 시 4개 이상 섹터 필수
+- [ ] `[M]` **[테스트]** Vitest unit: 섹터 분산 규칙 자동 조정 검증
+  - 동일 섹터 종목이 30% 초과하는 입력 → 자동으로 섹터 비중 조정 후 30% 이내임을 확인
 - [ ] `[M]` 상위 N종목 선정 (투자 규모별: 3~5 / 5~10 / 10~20종목)
 
 #### 출력 및 전달
 
 - [ ] `[M]` 🔴 08:45 cron — `StockSelectionResult` JSON 조립 후 Stream `XADD`
+- [ ] `[S]` **[테스트]** Vitest integration: `StockSelectionResult` 발행 → consumer 수신 및 타입 가드 통과 확인 (실제 Valkey)
 - [ ] `[S]` 14:00 익일 예비 스크리닝 cron
 
-#### 팀원3 테스트
+#### 팀원3 완료 기준
 
-- [ ] `[M]` TotalScore 계산 단위 테스트 (가중치 합산, 패널티 적용 검증)
-- [ ] `[M]` Hard Filter 단위 테스트 (필터 조건별 통과/차단 케이스)
-- [ ] `[S]` 블랙리스트 조회 단위 테스트
+- [ ] 블랙리스트 제외 통합 테스트 통과
+- [ ] Hard Filter 경계값 단위 테스트 통과
+- [ ] `TotalScore` 계산 및 패널티 단위 테스트 통과
+- [ ] 섹터 분산 자동 조정 단위 테스트 통과
 
 ---
 
@@ -625,6 +714,11 @@ export const STREAMS = {
   - `55~74` → `NORMAL` (1차 분할 매수)
   - `35~54` → `WEAK` (대기)
   - `<35` → `NO_SIGNAL` (보류)
+- [ ] `[M]` **[테스트]** Vitest unit: `BuySignalScore` 계산 경계값 단위 테스트
+  - 추세/모멘텀/패턴/거래량/지지선 각 카테고리 최대값 → 합계 100 확인
+  - 점수 75 → `STRONG`, 74 → `NORMAL` (경계값 분기 확인)
+  - 점수 55 → `NORMAL`, 54 → `WEAK` (경계값 분기 확인)
+  - 점수 35 → `WEAK`, 34 → `NO_SIGNAL` (경계값 분기 확인)
 
 #### 매수/매도 기준 수립
 
@@ -641,23 +735,32 @@ export const STREAMS = {
   - 활성화: 수익률 +5% 도달
   - 작동: 최고가 × (1 - 0.03) = 트레일링 손절선
   - 매 100ms 모니터링 루프에서 갱신
+- [ ] `[M]` **[테스트]** Vitest unit: 트레일링 스탑 시나리오 검증
+  - 수익률 +5% 도달 시 트레일링 스탑 활성화 플래그 `true` 확인
+  - 최고가 갱신 시 손절선이 `최고가 × 0.97`로 상향 갱신됨 확인
+  - 현재가가 `최고가 × 0.97` 이하로 하락 시 `SELL` 신호 발생 확인
 
 #### 시간 기반 청산 신호
 
 - [ ] `[M]` 🔴 15:00 cron — 손실 포지션 정리 신호 (`SellReason: 'TIME_BASED_CLOSE'`)
 - [ ] `[M]` 🔴 15:10 cron — 수익 미달 포지션 정리 신호
 - [ ] `[M]` 🔴 15:20 cron — 전량 강제 청산 신호 (`SellReason: 'TIME_BASED_CLOSE'`)
+- [ ] `[M]` **[테스트]** Vitest unit: 시간 기반 청산 신호 자동 생성 검증 (시간 Mock 사용)
+  - 시각을 15:20으로 Mock 설정 → 보유 포지션 전량에 대한 `SELL` 신호 자동 생성 확인
+  - `SellReason`이 `'TIME_BASED_CLOSE'`임을 확인
 
 #### 출력 및 전달
 
 - [ ] `[M]` 🔴 `TradingOrderMessage[]` 조립 후 Valkey Stream `XADD`
+- [ ] `[S]` **[테스트]** Vitest integration: `TradingOrderMessage[]` 발행 → consumer 수신 및 타입 가드 통과 확인 (실제 Valkey)
 - [ ] `[S]` 분석 결과 PostgreSQL 저장 (추후 백테스팅 활용)
 
-#### 팀원4 테스트
+#### 팀원4 완료 기준
 
-- [ ] `[M]` BuySignalScore 계산 단위 테스트 (각 카테고리별 점수 검증)
-- [ ] `[M]` 트레일링 스탑 로직 단위 테스트 (최고가 갱신 시나리오)
-- [ ] `[M]` 시간 기반 청산 단위 테스트 (15:00 / 15:10 / 15:20)
+- [ ] `BuySignalScore` 경계값 단위 테스트 전부 통과
+- [ ] 트레일링 스탑 시나리오 단위 테스트 통과
+- [ ] 시간 기반 청산 신호 자동 생성 테스트 통과 (시간 Mock)
+- [ ] `TradingOrderMessage` Stream 통합 테스트 통과
 
 ---
 
@@ -678,11 +781,20 @@ export const STREAMS = {
   - HeartBeat: 20초 주기 Ping/Pong
   - 재연결: Exponential Backoff (1s → 2s → 4s → 최대 30s)
   - **30초 이상 단절 시 전체 거래 중단 + 알림**
+- [ ] `[M]` **[테스트]** Vitest + ws 클라이언트: KIS WebSocket `H0STCNT0` 실시간 체결가 수신 확인 (모의 계정 실제 연결)
+  - 연결 후 30초 이내 체결가 데이터 수신 확인
+  - 수신 메시지 스키마가 예상 타입과 일치하는지 확인
+- [ ] `[M]` **[테스트]** Vitest: WebSocket 강제 단절 후 Exponential Backoff 재연결 확인
+  - 연결 끊기 → 1초 후 재연결 시도 → 2초 후 재연결 시도 → ... 순서 확인
+  - 30초 이상 재연결 실패 시 거래 중단 플래그 `true`로 설정 확인
 - [ ] `[L]` KIS REST API 주문 클라이언트
   - 주식 주문 (매수/매도): `POST /uapi/domestic-stock/v1/trading/order-cash`
   - 주문 취소: `POST /uapi/domestic-stock/v1/trading/order-rvsecncl`
   - 잔고 조회: `GET /uapi/domestic-stock/v1/trading/inquire-balance`
   - 미체결 조회: `GET /uapi/domestic-stock/v1/trading/inquire-psbl-rvsecncl`
+- [ ] `[M]` **[테스트]** Vitest: 모의투자 API 실제 매수 주문 → 체결 확인 (KIS 모의 계정 실제 호출, Mock 금지)
+  - 주문 후 `orders` 테이블에 `PENDING` 상태 레코드 삽입 확인
+  - WebSocket `H0STCNI9` 체결 통보 수신 후 `FILLED` 상태 갱신 확인
 
 #### 중복 주문 방지
 
@@ -690,6 +802,8 @@ export const STREAMS = {
   - 키: `lock:order:{stockCode}:{direction}` (예: `lock:order:005930:BUY`)
   - TTL: 30초
   - 락 획득 실패 시 주문 폐기 + 로그 기록
+- [ ] `[M]` **[테스트]** Vitest integration: 동일 종목 동시 중복 주문 시도 시 1건만 처리, 나머지 차단 확인 (실제 Valkey)
+  - 동일 `stockCode + direction` 조합으로 동시에 10개 주문 시도 → 정확히 1건만 처리됨 확인
 - [ ] `[M]` `signal_id + stock_code + direction` 조합 멱등성 키 관리
 - [ ] `[M]` 미체결 주문 캐시 (동일 방향 신규 주문 차단)
 
@@ -721,6 +835,12 @@ export const STREAMS = {
   - `ORANGE(-6%)` → 신규 매수 전면 중단
   - `RED(-8%)` → 전체 포지션 50% 강제 청산
   - `BLACK(-10%)` → 전량 즉시 청산
+- [ ] `[M]` **[테스트]** Vitest unit: `RISK_LEVELS` 상수가 환경변수로 오버라이드 불가함을 검증
+  - `process.env`를 조작한 후 `RISK_LEVELS.RED.threshold` 값이 여전히 `-0.08`임을 확인
+  - `process.env`를 조작한 후 `RISK_LEVELS.BLACK.threshold` 값이 여전히 `-0.10`임을 확인
+- [ ] `[M]` **[테스트]** Vitest unit: 손실 한도 도달 시 강제 청산 자동 실행 검증
+  - 포트폴리오 손실률을 `-8%`로 설정 → `FORCE_LIQUIDATE_50PCT` 액션 자동 트리거 확인
+  - 포트폴리오 손실률을 `-10%`로 설정 → `FORCE_LIQUIDATE_ALL` 액션 자동 트리거 확인
 - [ ] `[M]` 비정상 시장 감지
   - 종목 1분 변동폭 > ±5% → 해당 종목 주문 중단
   - KOSPI/KOSDAQ -3% 이상 급락 → 전체 매수 중단
@@ -736,7 +856,9 @@ export const STREAMS = {
   4. 미체결 잔여분 재취소 후 시장가 재주문
   5. 완료 보고서 생성 + 관리자 알림
   ```
-- [ ] `[M]` 🔴 긴급 청산 성능 테스트: **감지 후 3분 이내 완료** 검증
+- [ ] `[M]` 🔴 **[테스트]** 긴급 청산 성능 테스트: 10종목 보유 상태에서 전량 시장가 매도 → `performance.now()` 기준 **3분(180,000ms) 이내 완료** assertion
+  - 테스트는 KIS 모의 계정으로 실제 주문 실행
+  - 총 소요 시간이 180,000ms 이하임을 `expect(elapsed).toBeLessThan(180_000)` 으로 검증
 
 #### 일별 리포트
 
@@ -745,13 +867,22 @@ export const STREAMS = {
   - 종목별 손익, 전략별 성과, 리스크 지표
 - [ ] `[S]` Telegram 및 이메일 발송
 
-#### 팀원5 테스트
+#### 팀원5 완료 기준
 
-- [ ] `[M]` 🔴 Valkey `SET NX` 분산 락 단위 테스트 (동일 종목 중복 주문 차단 검증)
-- [ ] `[M]` 🔴 손실 한도 하드코딩 검증 테스트 (`BLACK -10%` 시 전량청산 자동 실행)
-- [ ] `[M]` 🔴 긴급 청산 성능 테스트 (3분 이내 완료)
-- [ ] `[M]` KIS API 모의투자 E2E 테스트 (실제 모의 계좌 주문 → 체결 확인)
-- [ ] `[S]` WebSocket 재연결 단위 테스트
+- [ ] KIS WebSocket 실시간 체결가 수신 테스트 통과 (모의 계정)
+- [ ] WebSocket 재연결 Exponential Backoff 테스트 통과
+- [ ] `SET NX` 중복 주문 차단 통합 테스트 통과 (실제 Valkey)
+- [ ] `RISK_LEVELS` 하드코딩 값 오버라이드 불가 테스트 통과
+- [ ] RED(-8%) / BLACK(-10%) 강제 청산 자동 실행 테스트 통과
+- [ ] KIS 모의 주문 체결 E2E 테스트 통과
+- [ ] 긴급 청산 성능 테스트 통과 (180,000ms 이내)
+
+---
+
+### 7.6 Phase 3 전체 완료 게이트
+
+- [ ] 팀원1 ~ 팀원5 모든 완료 기준 체크리스트 통과
+- [ ] **[Phase 3 완료 게이트]** Playwright MCP로 Grafana 대시보드에서 5개 에이전트 상태 패널이 모두 `GREEN`으로 표시되는지 시각 확인 (`tests/e2e/screenshots/phase-3/grafana-all-agents-green.png`)
 
 ---
 
@@ -774,6 +905,10 @@ export const STREAMS = {
 - [ ] `[L]` 🔴 전체 파이프라인 시나리오 테스트 스크립트 작성
   - 07:00 블랙리스트 갱신 → 08:30 장전 보고서 → 08:45 종목 선정 → 09:00 매매 실행 흐름
   - 15:20 강제 청산 → 17:00 일별 리포트 생성 흐름
+- [ ] `[L]` **[테스트]** Playwright MCP (`tests/e2e/grafana-phase4.spec.ts`): Grafana에서 파이프라인 각 단계별 데이터 흐름 패널 시각 확인
+  - `market-analysis` Stream 처리 지연 패널 데이터 정상 표시 확인
+  - `trading-orders` Stream 처리 지연 패널 데이터 정상 표시 확인
+  - 에이전트 상태 패널 5개 모두 `GREEN` 확인
 - [ ] `[M]` 에이전트 간 Valkey Stream 메시지 유실 없음 확인
 - [ ] `[M]` 각 에이전트 프로세스 비정상 종료 후 PM2 자동 재시작 및 재처리 확인
 - [ ] `[M]` Podman 컨테이너 재시작 후 전체 파이프라인 정상 복구 확인
@@ -791,20 +926,28 @@ export const STREAMS = {
 | 15:25 | 미체결 주문 전량 취소 확인 | 팀원5 |
 | 17:00 | PostMarketAnalysis + 일별 리포트 생성 | 팀원1, 팀원5 |
 
+- [ ] `[M]` **[테스트]** Vitest: node-cron 스케줄 단위 테스트 — 각 시각의 cron 표현식이 올바른 시각에 트리거됨을 시간 Mock으로 검증
+- [ ] `[M]` **[테스트]** Vitest: 운영 타임라인 전체 흐름 시뮬레이션 (시간 Mock 활용)
+  - 07:00 Mock → 블랙리스트 갱신 함수 호출 확인
+  - 15:20 Mock → 전량 청산 신호 생성 확인
+
 #### 8.3 성능 및 안정성 검증
 
 - [ ] `[M]` 🔴 주문 신호 → 체결 지연 측정 — **1초 이내** 달성 확인
 - [ ] `[M]` 🔴 뉴스 수집 → 분석 지연 측정 — **3분 이내** 달성 확인
 - [ ] `[M]` 🔴 WebSocket 가동률 측정 — **99.5% 이상** 달성 확인
-- [ ] `[M]` 🔴 긴급 청산 시뮬레이션 — **3분 이내** 완료 달성 확인
+- [ ] `[M]` 🔴 **[테스트]** Vitest performance: `performance.now()` 기준 긴급 청산 **180,000ms 이내** 완료 assertion (10종목 기준, KIS 모의 계정 실제 실행)
 - [ ] `[M]` Gemini API 일일 호출 수 모니터링 (1,500 RPD 한도 내 유지)
 - [ ] `[S]` 메모리 사용량 측정 (에이전트 5개 합계 ~1.0 GB 이내)
 
-#### 8.4 리스크 한도 검증
+#### 8.4 리스크 한도 검증 (회귀 테스트 — CI 포함)
 
-- [ ] `[M]` 🔴 손실 한도 시나리오 테스트 (하드코딩 값 검증)
-  - RED -8% 도달 시 → 전체 포지션 50% 강제 청산 자동 실행
-  - BLACK -10% 도달 시 → 전량 즉시 청산 자동 실행
+- [ ] `[M]` 🔴 **[테스트]** Vitest (CI 필수): 손실 한도 하드코딩 회귀 테스트
+  - `RISK_LEVELS.RED.threshold === -0.08` 상수 검증 (환경변수 오버라이드 시도 후에도 불변)
+  - `RISK_LEVELS.BLACK.threshold === -0.10` 상수 검증
+- [ ] `[M]` 🔴 **[테스트]** Vitest: 손실 한도 시나리오 테스트
+  - RED -8% 도달 시 → 전체 포지션 50% 강제 청산 자동 실행 확인
+  - BLACK -10% 도달 시 → 전량 즉시 청산 자동 실행 확인
 - [ ] `[M]` Circuit Breaker CLOSED → OPEN → HALF_OPEN → CLOSED 전체 시나리오 검증
 - [ ] `[M]` Valkey `SET NX` 분산 락 — 동시 중복 주문 시도 시 1건만 체결 확인
 
@@ -817,6 +960,7 @@ export const STREAMS = {
   - 주간 매매 승률 55% 이상 달성 여부
   - MDD -15% 이하 유지 여부
   - Circuit Breaker 발동 횟수 월 1회 이하 여부
+- [ ] `[M]` **[테스트]** Playwright MCP: 모의투자 성과 Grafana 대시보드(MDD, 승률, 수익률 패널) 스크린샷 수집 (`tests/e2e/screenshots/phase-4/`)
 
 #### 8.6 모니터링 대시보드
 
@@ -837,6 +981,7 @@ export const STREAMS = {
 - [ ] 운영 타임라인 8개 체크포인트 모두 자동 동작 확인
 - [ ] 주요 KPI 3개 이상 달성 (승률 55%+, MDD -15%-, 주문 지연 1초-)
 - [ ] 실전 전환 Go/No-Go 리뷰 완료
+- [ ] **[Phase 4 완료 게이트]** Playwright MCP로 전체 Grafana 대시보드 패널 `GREEN` 상태 스크린샷 확보 (`tests/e2e/screenshots/phase-4/grafana-final-green.png`), 빈 패널 0개 확인
 
 ---
 
@@ -857,6 +1002,9 @@ export const STREAMS = {
 - [ ] `[M]` 🔴 KIS Developers 실전 계좌 API 키 발급 및 IP 화이트리스트 등록
 - [ ] `[M]` 🔴 `KIS_MODE=live` 환경변수 전환 — 엔드포인트 변경 확인
 - [ ] `[M]` 실전 API Rate Limit 재확인 (20 TPS) 및 BullMQ 설정 조정
+- [ ] `[M]` **[테스트]** 실전 KIS API 토큰 발급 → 잔고 조회 실제 호출 확인 (주문 실행 전 반드시 검증 선행)
+  - 응답 스키마가 모의 계정과 동일한지 확인
+  - 인증 토큰 만료 시간이 24시간임을 확인
 - [ ] `[S]` 소액 (총 투자금의 10%) 테스트 주문 1건 실행 → 체결 확인
 
 #### 9.2 단계적 자금 투입 계획
@@ -883,7 +1031,13 @@ export const STREAMS = {
   - PostgreSQL/Valkey 장애 대응 절차
 - [ ] `[S]` 텔레그램 봇 명령어 사용 가이드
 
-#### 9.4 최종 점검
+#### 9.4 Grafana 대시보드 완성 및 검증
+
+- [ ] `[M]` 실전 운영 기준 Grafana 대시보드 최종 구성 (모의투자 대비 임계값 조정)
+- [ ] `[M]` **[테스트]** Playwright MCP: 전체 Grafana 대시보드 패널 정상 렌더링 스크린샷 확보 (`tests/e2e/screenshots/phase-5/grafana-live-dashboard.png`), 빈 패널 0개 확인
+- [ ] `[M]` **[테스트]** Telegram / Discord / 이메일 각 채널로 테스트 알림 발송 → 실제 수신 확인 (3개 채널 전부)
+
+#### 9.5 최종 점검
 
 - [ ] `[S]` 바이러스 백신 예외 등록 확인 (프로젝트 폴더, Node.js)
 - [ ] `[S]` PM2 시작 프로그램 등록 확인 (`pm2 startup`)
@@ -892,8 +1046,11 @@ export const STREAMS = {
 
 ### 완료 기준 (Definition of Done)
 
+- [ ] 실전 KIS API 잔고 조회 실제 호출 성공 확인
 - [ ] 실전 계좌 소액 테스트 주문 → 체결 확인
 - [ ] 운영 매뉴얼 및 장애 런북 문서화 완료
+- [ ] Telegram / Discord / 이메일 알림 실제 수신 확인
+- [ ] **[Phase 5 완료 게이트]** Playwright MCP로 실전 Grafana 대시보드 전체 패널 정상 스크린샷 확보
 - [ ] 1주 이상 실전 운영 후 이상 없음 확인
 
 ---
@@ -1012,41 +1169,51 @@ type SellReason =
 - [ ] KIS API 모의투자 키 발급 완료
 - [ ] Gemini API 키 발급 완료
 - [ ] `.env` 파일 구성 완료 (Git 제외 확인)
+- [ ] Playwright MCP 설치 및 `tests/e2e/` 디렉토리 구조 초기화 완료
 
 ### M1 — 인프라 가동 (Phase 1 완료)
 
 - [ ] Podman Compose 6개 서비스 모두 실행
-- [ ] PostgreSQL 3개 테이블 마이그레이션 완료
-- [ ] Valkey Stream 기본 동작 검증
+- [ ] PostgreSQL 3개 테이블 마이그레이션 완료 + CRUD 통합 테스트 통과
+- [ ] Valkey Stream 기본 동작 검증 + producer/consumer 왕복 테스트 통과
+- [ ] KIS 모의 계정 잔고 조회 실제 호출 성공
+- [ ] Playwright MCP: Grafana(`:3000`) 기본 대시보드 렌더링 스크린샷 확보
 
 ### M2 — 공통 코드 완비 (Phase 2 완료)
 
 - [ ] 에이전트 간 TypeScript 타입 계약 완성 (`any` 타입 0건)
-- [ ] Valkey Stream Producer/Consumer 클래스 완성
-- [ ] Gemini BullMQ Rate Limiter 동작 확인
-- [ ] Circuit Breaker 상태 전이 테스트 통과
-- [ ] Telegram/Discord 알림 테스트 메시지 발송 성공
+- [ ] Valkey Stream Producer/Consumer 클래스 완성 + 통합 테스트 통과
+- [ ] Gemini BullMQ Rate Limiter timing 테스트 통과
+- [ ] Circuit Breaker 상태 전이 테스트 통과 (CLOSED → OPEN → HALF_OPEN → CLOSED)
+- [ ] Telegram/Discord 실제 메시지 수신 성공
+- [ ] Playwright MCP: Grafana Loki 패널 테스트 로그 조회 시각 확인
 
 ### M3 — 에이전트 구현 완료 (Phase 3 완료)
 
-- [ ] 팀원1: PreMarket/IntraMarket/PostMarket 3종 보고서 자동 발행
-- [ ] 팀원2: 뉴스 수집 + Gemini 감성 분석 + 키워드 폴백 정상 동작
-- [ ] 팀원3: 07:00 블랙리스트 갱신 + 08:45 종목 선정 자동 실행
-- [ ] 팀원4: BuySignalScore 계산 + 15:20 강제 청산 신호 발행
-- [ ] 팀원5: KIS API 모의 주문 체결 + 손실 한도 감시 + 긴급청산 3분 이내
+- [ ] 팀원1: PreMarket/IntraMarket/PostMarket 3종 보고서 자동 발행 + 각 외부 API 실제 호출 테스트 통과
+- [ ] 팀원2: 뉴스 수집 + Gemini 감성 분석 + 키워드 폴백 정상 동작 + 페이로드 민감 정보 스캔 테스트 통과
+- [ ] 팀원3: 07:00 블랙리스트 갱신 + 08:45 종목 선정 자동 실행 + TotalScore 단위 테스트 통과
+- [ ] 팀원4: BuySignalScore 경계값 테스트 통과 + 15:20 강제 청산 신호 발행 테스트 통과
+- [ ] 팀원5: KIS API 모의 주문 체결 + 손실 한도 하드코딩 검증 + 긴급청산 180,000ms 이내
+- [ ] Playwright MCP: 5개 에이전트 상태 패널 전부 `GREEN` 스크린샷 확보
 
 ### M4 — 모의투자 검증 완료 (Phase 4 완료)
 
 - [ ] 4주 이상 모의투자 무중단 운영
 - [ ] 운영 타임라인 자동화 8개 체크포인트 통과
-- [ ] 긴급 청산 3분 이내 확인
+- [ ] 긴급 청산 180,000ms 이내 확인
+- [ ] RISK_LEVELS 하드코딩 회귀 테스트 CI 통과
 - [ ] Grafana 모니터링 대시보드 완성
 - [ ] 실전 전환 Go/No-Go 리뷰 승인
+- [ ] Playwright MCP: 전체 대시보드 패널 `GREEN` 스크린샷 확보
 
 ### M5 — 실전 운영 시작 (Phase 5 완료)
 
-- [ ] KIS API 실전 계좌 연결 및 소액 테스트 주문 성공
+- [ ] KIS API 실전 계좌 연결 및 잔고 조회 실제 호출 성공
+- [ ] 실전 소액 테스트 주문 체결 성공
+- [ ] Telegram / Discord / 이메일 실제 수신 확인 (3채널)
 - [ ] 운영 매뉴얼 + 장애 런북 완성
+- [ ] Playwright MCP: 실전 Grafana 대시보드 전체 패널 스크린샷 확보
 - [ ] 단계적 자금 투입 1단계 시작
 
 ---
@@ -1156,6 +1323,77 @@ export const SCHEDULE = {
   POST_MARKET_REPORT:     '0 17 * * 1-5',      // 17:00
 } as const;
 ```
+
+---
+
+## 14. 테스트 전략 및 도구
+
+### 테스트 실행 원칙
+
+모든 API 연동 및 비즈니스 로직 구현 후 **즉시** 해당 테스트를 실행한다. 테스트 통과 전에는 다음 구현 태스크로 진행하지 않는다.
+
+```
+구현 태스크 → [즉시] 테스트 실행 → 통과 확인 → 다음 태스크
+                    ↑
+            테스트 실패 시 현재 태스크로 복귀 (다음 진행 불가)
+```
+
+### 테스트 도구 매핑
+
+| 대상 | 도구 | 비고 |
+|------|------|------|
+| API 연동 (KIS REST/WebSocket, Gemini, DART, 한국은행) | Vitest + 실제 API (모의 계정) | Mock 금지 |
+| 비즈니스 로직 (스코어링, 손절, 리스크 레벨) | Vitest unit test | 경계값·엣지케이스 필수 |
+| Valkey Stream / BullMQ 연동 | Vitest integration test | 실제 Valkey 인스턴스 사용 |
+| WebSocket (KIS H0STCNT0 등) | Vitest + ws 클라이언트 | 재연결·단절 시나리오 포함 |
+| Grafana 대시보드 / 웹 UI | Playwright MCP | 화면 렌더링·패널 데이터 시각 확인 |
+| 전체 파이프라인 E2E | Playwright MCP | Grafana 브라우저 시각 확인 |
+
+### Playwright MCP 활용 규칙
+
+- Grafana(`:3000`) 대시보드 패널의 데이터 정상 표시를 스크린샷으로 확인한다
+- 각 Phase 완료 게이트에서 반드시 Playwright MCP 시각 확인을 수행한다
+- E2E 테스트 파일은 `tests/e2e/*.spec.ts`에 저장한다
+- Phase별 스크린샷은 `tests/e2e/screenshots/phase-N/`에 보관한다
+
+### 테스트 디렉토리 구조
+
+```
+tests/
+├── unit/              # Vitest 단위 테스트
+│   ├── agent1/
+│   ├── agent2/
+│   ├── agent3/
+│   ├── agent4/
+│   └── agent5/
+├── integration/       # Vitest 통합 테스트 (실제 Valkey, PostgreSQL)
+│   ├── valkey-stream/
+│   ├── bullmq/
+│   └── db/
+└── e2e/               # Playwright MCP E2E 테스트
+    ├── grafana-phase1.spec.ts
+    ├── grafana-phase2.spec.ts
+    ├── grafana-phase3.spec.ts
+    ├── grafana-phase4.spec.ts
+    └── screenshots/
+        ├── phase-1/
+        ├── phase-2/
+        ├── phase-3/
+        ├── phase-4/
+        └── phase-5/
+```
+
+### 핵심 테스트 항목 (CI 필수 포함)
+
+| 테스트 | 도구 | CI 포함 |
+|--------|------|---------|
+| TypeScript `any` 타입 0건 | ESLint + tsc | yes |
+| Gemini 페이로드 민감 정보 스캔 | Vitest unit | yes |
+| RISK_LEVELS 하드코딩 값 오버라이드 불가 | Vitest unit | yes |
+| Valkey SET NX 중복 주문 차단 | Vitest integration | yes |
+| Circuit Breaker 상태 전이 전체 시나리오 | Vitest unit | yes |
+| 긴급 청산 3분(180,000ms) 이내 완료 | Vitest performance | yes |
+| Grafana 대시보드 패널 렌더링 | Playwright MCP | Phase 완료 시 |
 
 ---
 
