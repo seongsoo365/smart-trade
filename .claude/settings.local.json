@@ -2,7 +2,11 @@
   "permissions": {
     "allow": [
       "mcp__shrimp-task-manager__init_project_rules",
-      "mcp__shrimp-task-manager__process_thought"
+      "mcp__shrimp-task-manager__process_thought",
+      "mcp__shrimp-task-manager__plan_task",
+      "mcp__shrimp-task-manager__analyze_task",
+      "mcp__shrimp-task-manager__reflect_task",
+      "mcp__shrimp-task-manager__split_tasks"
     ]
   },
   "enabledMcpjsonServers": [

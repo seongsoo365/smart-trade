@@ -7,10 +7,10 @@
     "shrimp-task-manager": {
       "command": "node",
       "args": [
-        "C:\\Users\\user\\workspace\\mcp-shrimp-task-manager\\dist\\index.js"
+        "C:\\Users\\오성수\\workspaces\\mcp-shrimp-task-manager\\dist\\index.js"
       ],
       "env": {
-        "DATA_DIR": "C:\\Users\\user\\workspace\\smart-trade\\shrimp_data\\data",
+        "DATA_DIR": "C:\\Users\\오성수\\workspaces\\smart-trade\\shrimp_data\\data",
         "TEMPLATES_USE": "en",
         "ENABLE_GUI": "true"
       }

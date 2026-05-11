@@ -1,14 +1,38 @@
 ---
 name: Architecture Decisions
-description: 에이전트 의존성, Valkey 스트림 이름, KIS API 패턴, 핵심 타입 계약
+description: 에이전트 언어 결정, Valkey 스트림 이름, KIS API 패턴, 핵심 타입 계약, 인프라 구성
 type: project
 ---
 
-## Valkey Stream 이름 (확정)
-- `smart-trade:market-analysis`  — 팀원1 Producer, 팀원3 Consumer
-- `smart-trade:news-signals`     — 팀원2 Producer, 팀원3 Consumer
-- `smart-trade:stock-selection`  — 팀원3 Producer, 팀원4 Consumer
-- `smart-trade:trading-orders`   — 팀원4 Producer, 팀원5 Consumer
+## 에이전트별 구현 언어 (2026-05-11 확정)
+
+| 에이전트 | 언어 | 이유 |
+|---------|------|------|
+| 팀원1 (시황분석) | Python 3.12 + FastAPI | scikit-learn 앙상블 ML 모델 필수 |
+| 팀원2 (뉴스분석) | Node.js 22 + TypeScript | 기존 유지 |
+| 팀원3 (종목선정) | Node.js 22 + TypeScript | 기존 유지 |
+| 팀원4 (차트분석) | Python 3.12 + FastAPI | pandas-ta (130개+ 지표, 61개 캔들 패턴) 사용 |
+| 팀원5 (매매처리) | Node.js 22 + TypeScript | 기존 유지 |
+
+**Python 주요 패키지**: pandas-ta, pandas, numpy, scikit-learn, yfinance, fastapi, uvicorn, valkey-py, mypy, pydantic v2
+**TA-Lib 미사용**: Windows C 컴파일 빌드 실패 방지 → pandas-ta로 대체
+
+## 인프라 구성 변경 (2026-05-11 확정)
+- **Podman Compose 개발 단계**: Valkey + PostgreSQL 2개 컨테이너만 (`podman-compose up -d`)
+- **Podman Compose 운영 단계**: `--profile monitoring` → Prometheus 추가
+- **Grafana**: 로컬 컨테이너 제거 → **Grafana Cloud 무료 티어 (SaaS)** 사용
+- **Loki**: 로컬 컨테이너 제거 → 구조화 JSON 파일 로그로 대체 (`logs/*.jsonl`)
+- **Nginx**: `--profile external` 프로파일, 외부 노출 필요 시만 실행
+
+## Valkey Stream 이름 (확정) + 크로스 언어 계약
+- `smart-trade:market-analysis`  — 팀원1(Python) Producer, 팀원3(Node.js) Consumer
+- `smart-trade:news-signals`     — 팀원2(Node.js) Producer, 팀원3(Node.js) Consumer
+- `smart-trade:stock-selection`  — 팀원3(Node.js) Producer, 팀원4(Python) Consumer
+- `smart-trade:trading-orders`   — 팀원4(Python) Producer, 팀원5(Node.js) Consumer
+
+**JSON 계약**: 모든 메시지는 UTF-8 JSON, **snake_case** 필드명 사용
+**Python 타입**: `src/shared/python/types.py` Pydantic v2 모델
+**Node.js 타입**: `src/shared/types/` TypeScript 인터페이스
 
 **Why:** 네임스페이스 접두사로 다른 Valkey 키와 충돌 방지.
 

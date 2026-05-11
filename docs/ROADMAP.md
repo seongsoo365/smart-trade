@@ -1,7 +1,7 @@
 # ROADMAP.md
 
 > 한국 주식시장(KOSPI/KOSDAQ) 5-에이전트 파이프라인 자동매매 시스템 개발 로드맵
-> 최종 업데이트: 2026-05-10 | 현재 상태: Phase 0 준비 중
+> 최종 업데이트: 2026-05-11 | 현재 상태: Phase 0 준비 중
 
 ---
 
@@ -62,10 +62,14 @@
 | # | 제약 | 근거 |
 |---|------|------|
 | 1 | TypeScript `any` 타입 사용 절대 금지 | strict 모드 필수, 런타임 오류 방지 |
-| 2 | Gemini API 페이로드에 계좌번호·API 키 등 민감 정보 포함 금지 | 보안 및 LLM 데이터 유출 방지 |
-| 3 | 동일 종목 중복 주문 방지 — Valkey `SET NX` 분산 락 필수 | 이중 주문으로 인한 손실 방지 |
-| 4 | 손실 한도를 설정 파일이 아닌 코드에 하드코딩 | 설정 오류로 인한 무제한 손실 방지 |
-| 5 | 모의투자 1개월 이상 안정성 검증 전 실전 계좌 연결 금지 | 실제 자금 보호 |
+| 2 | Python `Any` 타입 사용 절대 금지 | mypy strict 모드 필수, 런타임 오류 방지 |
+| 3 | Gemini API 페이로드에 계좌번호·API 키 등 민감 정보 포함 금지 | 보안 및 LLM 데이터 유출 방지 |
+| 4 | 동일 종목 중복 주문 방지 — Valkey `SET NX` 분산 락 필수 | 이중 주문으로 인한 손실 방지 |
+| 5 | 손실 한도를 설정 파일이 아닌 코드에 하드코딩 | 설정 오류로 인한 무제한 손실 방지 |
+| 6 | 모의투자 1개월 이상 안정성 검증 전 실전 계좌 연결 금지 | 실제 자금 보호 |
+| 7 | Valkey Streams 메시지는 반드시 UTF-8 JSON, snake_case 필드명 사용 | Python·Node.js 크로스 언어 호환 보장 |
+| 8 | Python 패키지 버전은 `requirements.txt`로 고정 — 버전 미지정 설치 금지 | 재현 가능한 빌드 환경 보장 |
+| 9 | TA-Lib 사용 금지 — Windows C 컴파일 빌드 실패 방지 | pandas-ta로 대체 |
 
 ### 손실 한도 하드코딩 기준 (코드에 직접 명시)
 
@@ -97,10 +101,10 @@ export const RISK_LEVELS = {
 ## 3. 개발 단계 개요
 
 ```
-Phase 0 (1주)  → 개발 환경 설정 (WSL2, Podman, Node.js, API 키 발급)
-Phase 1 (2주)  → 인프라 구축 (컨테이너, DB 스키마, Valkey, PM2)
-Phase 2 (2주)  → 공통 코드 + 에이전트 뼈대 (타입 정의, Stream 클래스, Rate Limiter)
-Phase 3 (6주)  → 에이전트별 핵심 로직 구현 (팀원1~5)
+Phase 0 (1주)  → 개발 환경 설정 (WSL2, Podman, Node.js 22, Python 3.12, API 키 발급)
+Phase 1 (2주)  → 인프라 구축 (컨테이너 2개, DB 스키마, Valkey, PM2)
+Phase 2 (2주)  → 공통 코드 + 에이전트 뼈대 (TS 타입, Python Pydantic 모델, Stream 클래스, Rate Limiter)
+Phase 3 (6주)  → 에이전트별 핵심 로직 구현 (팀원1·4 Python / 팀원2·3·5 Node.js)
 Phase 4 (4주+) → 통합 테스트 + 모의투자 검증 (최소 1개월)
 Phase 5 (2주)  → 실전 전환 + 운영 안정화
 ```
@@ -137,6 +141,22 @@ Phase 5 (2주)  → 실전 전환 + 운영 안정화
 - [ ] `[S]` WSL2 활성화 (`wsl --install`) 및 Ubuntu 22.04 설치 확인
 - [ ] `[S]` Podman Desktop 설치 및 WSL2 연동 설정 확인
 - [ ] `[S]` Node.js 22 LTS 설치 (`winget install OpenJS.NodeJS.LTS`) — `node -v` 확인
+- [ ] `[S]` **Python 3.12 설치** (`winget install Python.Python.3.12`) — `python --version` → `3.12.x` 확인
+- [ ] `[S]` Python 가상환경 생성 (`python -m venv .venv` 또는 `pip install uv && uv venv`) — `.venv/Scripts/activate` 확인
+- [ ] `[S]` Python 패키지 설치 (가상환경 활성화 후)
+  ```bash
+  pip install pandas-ta pandas numpy scikit-learn yfinance fastapi uvicorn "valkey[libvalkey]" mypy pydantic pytest pytest-asyncio
+  ```
+- [ ] `[S]` `requirements.txt` 생성 (`pip freeze > requirements.txt`) — 버전 고정 확인
+- [ ] `[S]` mypy strict 설정 파일 작성 (`pyproject.toml` 또는 `mypy.ini`)
+  ```ini
+  # mypy.ini
+  [mypy]
+  python_version = 3.12
+  strict = true
+  warn_return_any = true
+  disallow_any_generics = true
+  ```
 - [ ] `[S]` Git 설치 및 전역 user.name / user.email 설정
 - [ ] `[S]` PM2 전역 설치 (`npm install -g pm2`) — `pm2 -v` 확인
 - [ ] `[S]` TypeScript + tsx 전역 설치 (`npm install -g typescript tsx`)
@@ -188,12 +208,17 @@ Phase 5 (2주)  → 실전 전환 + 운영 안정화
 ### 완료 기준 (Definition of Done)
 
 - [ ] `node -v` → v22.x.x 출력
+- [ ] `python --version` → `3.12.x` 출력
+- [ ] `mypy --version` → 버전 출력
 - [ ] `pm2 -v` → 버전 출력
 - [ ] `podman --version` → 버전 출력
 - [ ] KIS API 모의투자 APP KEY / APP SECRET `.env` 파일에 저장 완료
 - [ ] Gemini API 키 `.env` 파일에 저장 완료
 - [ ] `tsc --version` → TypeScript 5.x 출력
 - [ ] `.env` 파일이 `.gitignore`에 포함되어 있어 Git에 커밋되지 않음
+- [ ] `.venv/` 폴더가 `.gitignore`에 포함되어 있어 Git에 커밋되지 않음
+- [ ] `requirements.txt` 존재 및 버전 고정 확인
+- [ ] `mypy.ini` (또는 `pyproject.toml`) strict 설정 완료 확인
 - [ ] `tests/e2e/` 디렉토리 구조 존재 확인 및 Playwright MCP 설치 완료
 
 ---
@@ -202,25 +227,57 @@ Phase 5 (2주)  → 실전 전환 + 운영 안정화
 
 ### 목표
 
-Podman Compose로 전체 인프라 컨테이너를 구동하고, PostgreSQL DB 스키마와 Valkey Stream 연결을 검증한다.
+Podman Compose로 핵심 인프라 컨테이너(Valkey + PostgreSQL)를 구동하고, PostgreSQL DB 스키마와 Valkey Stream 연결을 검증한다. 모니터링 컨테이너(Prometheus, Nginx)는 profiles 방식으로 분리하여 개발 단계에서는 실행하지 않는다.
 
 ### 선행 조건
 
-- Phase 0 완료 (Podman, Node.js, API 키 발급)
+- Phase 0 완료 (Podman, Node.js 22, Python 3.12, API 키 발급)
 
 ### 태스크 목록
 
 #### 5.1 Podman Compose 환경 구성
 
-- [ ] `[M]` 🔴 `podman-compose.yml` 작성 (6개 서비스: Valkey, PostgreSQL, Grafana, Prometheus, Loki, Nginx)
-- [ ] `[S]` Valkey 8 컨테이너 구성 — 포트 6379, `valkey_data` 볼륨 마운트
-- [ ] `[S]` PostgreSQL 16 컨테이너 구성 — 포트 5432, `pg_data` 볼륨 마운트, `POSTGRES_DB=smart_trade`
-- [ ] `[S]` Grafana OSS 컨테이너 구성 — 포트 3000
-- [ ] `[S]` Prometheus 컨테이너 구성 — 포트 9090, `prometheus.yml` 마운트
-- [ ] `[S]` Loki 컨테이너 구성 — 포트 3100
-- [ ] `[S]` Nginx 컨테이너 구성 — 포트 80/443, `nginx.conf` 마운트
-- [ ] `[S]` `podman-compose up -d` 실행
-- [ ] `[S]` **[테스트]** Vitest: `podman-compose ps` 결과 파싱 — 6개 서비스 전체 `healthy` 상태 자동 검증
+- [ ] `[M]` 🔴 `podman-compose.yml` 작성 — **개발 단계: 2개 핵심 서비스(Valkey, PostgreSQL) + 운영 단계: profiles 방식으로 Prometheus, Nginx 선택 실행**
+
+```yaml
+# 개발 단계: podman-compose up -d           → Valkey + PostgreSQL 2개만
+# 운영 단계: podman-compose --profile monitoring up -d  → Prometheus 추가
+# 외부 노출: podman-compose --profile external up -d    → Nginx 추가
+services:
+  valkey:
+    image: valkey/valkey:8
+    ports: ["6379:6379"]
+    volumes: ["valkey_data:/data"]
+    # profiles 없음 → 항상 실행
+
+  postgres:
+    image: postgres:16
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_DB: smart_trade
+    volumes: ["pg_data:/var/lib/postgresql/data"]
+    # profiles 없음 → 항상 실행
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: ["monitoring"]          # 운영 단계에서만
+    ports: ["9090:9090"]
+
+  nginx:
+    image: nginx:alpine
+    profiles: ["external"]            # 외부 노출 필요 시에만
+    ports: ["80:80", "443:443"]
+
+  # Grafana → Grafana Cloud 무료 티어(SaaS)로 대체, 로컬 컨테이너 없음
+  # Loki    → 구조화 JSON 파일 로그로 대체, 로컬 컨테이너 없음
+```
+
+- [ ] `[S]` Valkey 8 컨테이너 구성 확인 — 포트 6379, `valkey_data` 볼륨 마운트
+- [ ] `[S]` PostgreSQL 16 컨테이너 구성 확인 — 포트 5432, `pg_data` 볼륨 마운트, `POSTGRES_DB=smart_trade`
+- [ ] `[S]` `podman-compose up -d` 실행 (2개 서비스)
+- [ ] `[S]` **[테스트]** Vitest: `podman-compose ps` 결과 파싱 — **2개 서비스**(Valkey, PostgreSQL) 전체 `healthy` 상태 자동 검증
+
+> **참고**: Grafana OSS 로컬 컨테이너는 제거되었다. 모니터링 대시보드는 **Grafana Cloud 무료 티어(SaaS)**를 사용한다. Loki 로컬 컨테이너도 제거되고 구조화 JSON 파일 로그로 대체된다. Phase 5(실전 전환)에서 운영 프로파일로 Prometheus를 추가한다.
 
 #### 5.2 PostgreSQL DB 스키마
 
@@ -283,17 +340,43 @@ export const orders = pgTable('orders', {
 
 #### 5.5 PM2 기본 구성
 
-- [ ] `[M]` `ecosystem.config.js` 기본 구조 작성 (에이전트 5개 프로세스 정의)
+- [ ] `[M]` `ecosystem.config.js` 기본 구조 작성 (에이전트 5개 프로세스 정의 — Python/Node.js 혼합)
 
 ```javascript
 // ecosystem.config.js (기본 구조)
+// 팀원1(Python FastAPI), 팀원4(Python FastAPI), 나머지 3개(Node.js)
 module.exports = {
   apps: [
-    { name: 'agent1-market-analysis',  script: 'dist/agents/agent1/index.js', ... },
-    { name: 'agent2-news-analysis',    script: 'dist/agents/agent2/index.js', ... },
-    { name: 'agent3-stock-selection',  script: 'dist/agents/agent3/index.js', ... },
-    { name: 'agent4-chart-analysis',   script: 'dist/agents/agent4/index.js', ... },
-    { name: 'agent5-trade-execution',  script: 'dist/agents/agent5/index.js', ... },
+    {
+      name: 'agent1-market-analysis',
+      script: 'src/agents/agent1/main.py',
+      interpreter: 'python3',           // Python 에이전트
+      env: { KIS_MODE: 'paper', PYTHONPATH: '.' },
+    },
+    {
+      name: 'agent2-news-analysis',
+      script: 'dist/agents/agent2/index.js',
+      interpreter: 'node',
+      env: { KIS_MODE: 'paper' },
+    },
+    {
+      name: 'agent3-stock-selection',
+      script: 'dist/agents/agent3/index.js',
+      interpreter: 'node',
+      env: { KIS_MODE: 'paper' },
+    },
+    {
+      name: 'agent4-chart-analysis',
+      script: 'src/agents/agent4/main.py',
+      interpreter: 'python3',           // Python 에이전트
+      env: { KIS_MODE: 'paper', PYTHONPATH: '.' },
+    },
+    {
+      name: 'agent5-trade-execution',
+      script: 'dist/agents/agent5/index.js',
+      interpreter: 'node',
+      env: { KIS_MODE: 'paper' },
+    },
   ],
 };
 ```
@@ -309,13 +392,13 @@ module.exports = {
 
 ### 완료 기준 (Definition of Done)
 
-- [ ] `podman-compose ps` — 6개 서비스 모두 `running` 상태
+- [ ] `podman-compose ps` — **2개 서비스**(Valkey, PostgreSQL) 모두 `running` 상태
 - [ ] `psql smart_trade` 접속 후 `orders`, `portfolio_snapshots`, `risk_events` 테이블 존재 확인
 - [ ] Valkey Stream `XADD` / `XREADGROUP` 통합 테스트 통과
 - [ ] KIS 모의투자 API 잔고 조회 실제 호출 성공 확인
-- [ ] `ecosystem.config.js` lint 통과
+- [ ] `ecosystem.config.js` lint 통과 — 팀원1·4 `interpreter: 'python3'` 설정 확인
 - [ ] 환경변수 로드 시 누락된 필수 키 있으면 즉시 프로세스 종료 확인
-- [ ] **[Phase 1 완료 게이트]** Playwright MCP로 Grafana(`:3000`) 접속 → 기본 대시보드 렌더링 스크린샷 확인 (`tests/e2e/screenshots/phase-1/grafana-basic.png`)
+- [ ] **[Phase 1 완료 게이트]** Playwright MCP로 **Grafana Cloud** 대시보드 접속 → 기본 대시보드 렌더링 스크린샷 확인 (`tests/e2e/screenshots/phase-1/grafana-cloud-basic.png`)
 
 ---
 
@@ -323,7 +406,7 @@ module.exports = {
 
 ### 목표
 
-5개 에이전트가 공유하는 TypeScript 타입 정의, Valkey Stream 클래스, BullMQ Rate Limiter, Circuit Breaker, 로깅, 알림 모듈을 구현하고, 각 에이전트의 프로세스 진입점을 준비한다.
+5개 에이전트가 공유하는 TypeScript 타입 정의, Python Pydantic 모델, Valkey Stream 클래스(Node.js·Python 양쪽), BullMQ Rate Limiter, Circuit Breaker, 로깅, 알림 모듈을 구현하고, 각 에이전트의 프로세스 진입점을 준비한다.
 
 ### 선행 조건
 
@@ -334,22 +417,35 @@ module.exports = {
 ```
 src/
 ├── shared/
-│   ├── types/          # 에이전트 간 데이터 계약 타입
-│   ├── valkey/         # Stream Producer / Consumer 클래스
-│   ├── bullmq/         # Rate Limiter, Queue 설정
-│   ├── circuit-breaker/ # Circuit Breaker 구현
-│   ├── logger/         # Loki 연동 로거
-│   └── notifier/       # Telegram, Discord, 이메일
+│   ├── types/              # Node.js 에이전트용 TypeScript 타입
+│   │   ├── market-analysis.types.ts
+│   │   ├── news.types.ts
+│   │   ├── stock-selection.types.ts
+│   │   ├── trading.types.ts
+│   │   └── risk.types.ts
+│   ├── python/             # Python 에이전트 공통 모듈 (팀원1·팀원4 공유)
+│   │   ├── valkey_stream.py  # Valkey Streams 구독/발행 공통 클래스 (valkey-py)
+│   │   ├── logger.py         # 구조화 JSON 파일 로그 (Loki 대체)
+│   │   └── types.py          # Pydantic v2 모델 (에이전트 간 계약 타입)
+│   ├── valkey/             # Node.js Stream Producer / Consumer 클래스
+│   ├── bullmq/             # Rate Limiter, Queue 설정
+│   ├── circuit-breaker/    # Circuit Breaker 구현
+│   ├── logger/             # 구조화 JSON 파일 로거 (Loki 대체)
+│   └── notifier/           # Telegram, Discord, 이메일
 ├── agents/
-│   ├── agent1-market-analysis/
-│   ├── agent2-news-analysis/
-│   ├── agent3-stock-selection/
-│   ├── agent4-chart-analysis/
-│   └── agent5-trade-execution/
+│   ├── agent1/             # Python FastAPI (팀원1 시황 분석)
+│   │   └── main.py
+│   ├── agent2-news-analysis/  # Node.js (팀원2 뉴스 분석)
+│   ├── agent3-stock-selection/ # Node.js (팀원3 종목 선정)
+│   ├── agent4/             # Python FastAPI (팀원4 차트 분석)
+│   │   └── main.py
+│   └── agent5-trade-execution/ # Node.js (팀원5 매매 처리)
 ├── db/
 │   └── schema/
 └── config/
 ```
+
+> **언어별 역할**: 팀원1(Python — scikit-learn ML 모델), 팀원4(Python — pandas-ta 기술적 지표), 팀원2·3·5(Node.js). 에이전트 간 통신은 Valkey Streams JSON(UTF-8, snake_case)으로 언어 무관하게 동일 스키마 사용.
 
 ### 태스크 목록
 
@@ -414,13 +510,40 @@ export const STREAMS = {
   - Valkey 영속화: 프로세스 재시작 후 상태 복원 확인 (실제 Valkey)
 - [ ] `[M]` Circuit Breaker 상태 조회 API 엔드포인트 (Fastify)
 
-#### 6.5 로깅 시스템
+#### 6.5 Python 공통 모듈 구현
 
-- [ ] `[M]` 🔴 `src/shared/logger/index.ts` — Pino + Loki transport 연동
-  - 에이전트 이름을 `label`로 포함하여 Grafana에서 필터링 가능하도록
+> **선행 조건**: 이 태스크는 팀원1·팀원4(Python 에이전트) 구현 전에 완료되어야 한다.
+
+- [ ] `[M]` 🔴 `src/shared/python/valkey_stream.py` — Valkey Streams 구독/발행 공통 클래스 (valkey-py 사용)
+  - `StreamPublisher` 클래스: `publish(stream_name: str, payload: dict[str, object]) -> str`
+  - `StreamConsumer` 클래스: `XREADGROUP` 기반 consumer group 처리, ACK/NACK 포함
+  - 직렬화는 `json.dumps` (UTF-8), snake_case 필드명 강제
+- [ ] `[M]` **[테스트]** pytest integration: `StreamPublisher` → `StreamConsumer` 왕복 테스트 (실제 Valkey 인스턴스)
+  - JSON 직렬화·역직렬화 무결성 확인
+  - Consumer group ACK 처리 후 pending 목록 0건 확인
+- [ ] `[M]` 🔴 `src/shared/python/types.py` — Pydantic v2 모델 (에이전트 간 계약 타입)
+  - `PreMarketAnalysis`, `IntraMarketAnalysis`, `PostMarketAnalysis` Pydantic 모델
+  - `StockSelectionResult` Pydantic 모델 (팀원4가 소비)
+  - `TradingOrderMessage` Pydantic 모델 (팀원4가 발행)
+  - 모든 필드에 타입 힌트 필수, `model_config = ConfigDict(strict=True)`
+- [ ] `[S]` **[테스트]** pytest unit: Pydantic 모델 직렬화·역직렬화 검증
+  - 올바른 페이로드 → 파싱 성공 확인
+  - 필수 필드 누락 시 `ValidationError` 발생 확인
+  - 타입 불일치 시 `ValidationError` 발생 확인
+- [ ] `[M]` 🔴 `src/shared/python/logger.py` — 구조화 JSON 파일 로거 (Loki 대체)
+  - `structlog` 또는 표준 `logging` + JSON formatter 사용
+  - 에이전트 이름, 타임스탬프, 레벨을 JSON 필드로 포함
+  - 로그 파일: `logs/agent1.jsonl`, `logs/agent4.jsonl` (일별 로테이션)
+- [ ] `[S]` **[테스트]** pytest: 테스트 로그 기록 후 JSON 파일에 올바른 구조로 저장되는지 확인
+
+#### 6.6 로깅 시스템 (Node.js)
+
+- [ ] `[M]` 🔴 `src/shared/logger/index.ts` — Pino + JSON 파일 로거 (Loki 컨테이너 제거, 파일 로그로 대체)
+  - 에이전트 이름을 `label` 필드로 포함
   - 로그 레벨: `debug` (개발) / `info` (운영)
-- [ ] `[S]` **[테스트]** 테스트 로그 발송 후 Loki Push API (`http://localhost:3100/loki/api/v1/push`) 응답 200 확인
-- [ ] `[S]` Grafana 대시보드에서 Loki 데이터소스 연결 확인
+  - 로그 파일: `logs/agent2.jsonl`, `logs/agent3.jsonl`, `logs/agent5.jsonl` (일별 로테이션)
+  - Grafana Cloud 로그 수집은 운영 단계에서 Grafana Agent 또는 Promtail로 연동 (Phase 5)
+- [ ] `[S]` **[테스트]** Vitest: 로그 기록 후 JSON 파일에 올바른 구조로 저장되는지 확인
 
 #### 6.6 알림 시스템
 
@@ -435,22 +558,36 @@ export const STREAMS = {
 
 #### 6.7 에이전트 진입점 (뼈대)
 
-- [ ] `[S]` `src/agents/agent1-market-analysis/index.ts` — node-cron 스케줄러 + Stream Producer 연결
+- [ ] `[S]` `src/agents/agent1/main.py` — FastAPI 앱 진입점 (uvicorn), APScheduler cron 등록, Valkey Stream Publisher 연결
 - [ ] `[S]` `src/agents/agent2-news-analysis/index.ts` — Stream Consumer + BullMQ Worker 연결
 - [ ] `[S]` `src/agents/agent3-stock-selection/index.ts` — Stream Consumer + Producer 연결
-- [ ] `[S]` `src/agents/agent4-chart-analysis/index.ts` — Stream Consumer + Producer 연결
+- [ ] `[S]` `src/agents/agent4/main.py` — FastAPI 앱 진입점 (uvicorn), Valkey Stream Consumer/Publisher 연결
 - [ ] `[S]` `src/agents/agent5-trade-execution/index.ts` — Stream Consumer + KIS API 연결
-- [ ] `[S]` `pm2 start ecosystem.config.js` — 5개 프로세스 시작/종료 확인
+- [ ] `[S]` `pm2 start ecosystem.config.js` — 5개 프로세스 시작/종료 확인 (Python 2개 + Node.js 3개)
+- [ ] `[S]` **[테스트]** `pm2 list` 로 5개 프로세스 전부 `online` 상태 확인 (Python 에이전트 포함)
+
+#### 6.8 크로스 언어 통합 검증
+
+- [ ] `[M]` 🔴 Python 에이전트(팀원1) publish → Node.js 에이전트(팀원3) consume 크로스 언어 통합 테스트
+  - Python `StreamPublisher`로 `PreMarketAnalysis` JSON 발행
+  - Node.js `StreamConsumer`로 수신 후 타입 가드 통과 확인
+  - UTF-8 인코딩, snake_case 필드명 상호 호환 확인
+- [ ] `[M]` **[테스트]** Vitest + pytest 연동: Node.js publish → Python consume 반대 방향 검증
+  - Node.js `StreamProducer`로 메시지 발행
+  - Python `StreamConsumer`로 수신 후 Pydantic 모델 파싱 성공 확인
 
 ### 완료 기준 (Definition of Done)
 
 - [ ] `tsc --noEmit` 오류 0건
 - [ ] ESLint `@typescript-eslint/no-explicit-any` 규칙 위반 0건
+- [ ] `mypy src/shared/python/` 오류 0건 (`--strict` 모드)
 - [ ] BullMQ Rate Limiter timing 테스트 통과 — Gemini 15번째 job이 1분 내 처리되지 않음 확인
 - [ ] Circuit Breaker 상태 전이 단위 테스트 통과 (CLOSED → OPEN → HALF_OPEN → CLOSED)
-- [ ] Valkey Stream 통합 테스트 통과 — Producer가 발행한 메시지를 Consumer가 수신 확인
+- [ ] Valkey Stream 통합 테스트 통과 — Node.js Producer/Consumer 왕복 확인
+- [ ] Python Valkey Stream 통합 테스트 통과 — Python Publisher/Consumer 왕복 확인
+- [ ] 크로스 언어 통합 테스트 통과 (Python publish → Node.js consume, Node.js publish → Python consume)
 - [ ] Telegram + Discord 실제 테스트 메시지 수신 성공
-- [ ] **[Phase 2 완료 게이트]** Playwright MCP로 Grafana Loki 패널에서 테스트 로그 조회 시각 확인 (`tests/e2e/screenshots/phase-2/grafana-loki-logs.png`)
+- [ ] **[Phase 2 완료 게이트]** Playwright MCP로 **Grafana Cloud** 대시보드 접속 → 에이전트 공통 로그 JSON 파일이 정상 생성되고 Grafana Cloud에서 조회 가능한지 시각 확인 (`tests/e2e/screenshots/phase-2/grafana-cloud-logs.png`)
 
 ---
 
@@ -488,18 +625,27 @@ export const STREAMS = {
 
 ---
 
-### 7.1 팀원1 — 시황 분석 에이전트 (1.5주)
+### 7.1 팀원1 — 시황 분석 에이전트 (1.5주) [Python 3.12 + FastAPI]
 
-**담당 스트림**: `smart-trade:market-analysis` (Producer)
+> **구현 언어**: Python 3.12 + FastAPI + uvicorn
+> **주요 패키지**: `yfinance` (해외지수), `pandas-ta` (기술적 지표), `scikit-learn` (앙상블 예측), `valkey-py` (Stream 발행), `APScheduler` 또는 `fastapi-scheduler` (cron)
+> **진입점**: `src/agents/agent1/main.py`
+
+**담당 스트림**: `smart-trade:market-analysis` (Producer, `src/shared/python/valkey_stream.py` 사용)
 
 #### 장전 시황 분석 (PreMarketAnalysis)
 
-- [ ] `[M]` 🔴 node-cron 스케줄 등록 (`07:50`, `08:00`, `08:30`)
-- [ ] `[M]` 해외 지수 수집 모듈 (DOW, S&P500, NASDAQ, VIX) — Yahoo Finance API
-- [ ] `[S]` **[테스트]** Vitest: Yahoo Finance API 실제 호출 성공 확인 (Mock 금지) — DOW/S&P500/NASDAQ/VIX 응답 필드 존재 확인
-- [ ] `[M]` 아시아 선물 수집 모듈 (코스피200 야간선물, 닛케이, 항셍)
-- [ ] `[M]` 환율 수집 모듈 (USD/KRW, JPY/KRW, EUR/KRW, DXY) — 한국은행 API
-- [ ] `[S]` **[테스트]** Vitest: 한국은행 API 실제 호출 성공 확인 (Mock 금지) — USD/KRW 환율값 숫자형 응답 확인
+- [ ] `[M]` 🔴 FastAPI 앱 초기화 + APScheduler cron 등록 (`07:50`, `08:00`, `08:30`)
+- [ ] `[M]` 해외 지수 수집 모듈 (DOW, S&P500, NASDAQ, VIX) — `yfinance` 라이브러리
+  ```python
+  import yfinance as yf
+  dow = yf.Ticker("^DJI").history(period="2d")
+  vix = yf.Ticker("^VIX").history(period="2d")
+  ```
+- [ ] `[S]` **[테스트]** pytest: `yfinance` API 실제 호출 성공 확인 (Mock 금지) — DOW/S&P500/NASDAQ/VIX 응답 DataFrame 비어있지 않음 확인
+- [ ] `[M]` 아시아 선물 수집 모듈 (코스피200 야간선물, 닛케이, 항셍) — `yfinance`
+- [ ] `[M]` 환율 수집 모듈 (USD/KRW, JPY/KRW, EUR/KRW, DXY) — 한국은행 API (`httpx` 비동기 클라이언트)
+- [ ] `[S]` **[테스트]** pytest: 한국은행 API 실제 호출 성공 확인 (Mock 금지) — USD/KRW 환율값 `float` 타입 확인
 - [ ] `[S]` 원자재 수집 모듈 (WTI, 금, 구리)
 - [ ] `[S]` 채권 금리 수집 모듈 (미 10년물/2년물, 한국 국고채)
 - [ ] `[M]` DART API 당일 공시 수집 모듈 (07:50 ~ 08:20 범위)
@@ -521,36 +667,55 @@ export const STREAMS = {
 #### 장중 시황 분석 (IntraMarketAnalysis)
 
 - [ ] `[M]` 🔴 5분 주기 cron (`*/5 9-15 * * 1-5`) 등록
-- [ ] `[M]` KOSPI/KOSDAQ 지수 실시간 수집 (KIS API)
+- [ ] `[M]` KOSPI/KOSDAQ 지수 실시간 수집 (KIS API, `httpx` 비동기)
 - [ ] `[M]` 외국인/기관 순매수 5분 집계
 - [ ] `[M]` 프로그램 매매 차익/비차익 집계
 - [ ] `[L]` 🔴 리스크 레벨 산출 로직
+  ```python
+  # Python: pandas 시리즈 연산으로 가중치 합산
+  # risk_level = (VIX × 0.20) + (ADR역전 × 0.25) + (외국인순매도강도 × 0.25) + (베이시스음전 × 0.15) + (이상거래량종목수 × 0.15)
+  # → LOW / MEDIUM / HIGH / CRITICAL
   ```
-  risk_level = (VIX × 0.20) + (ADR역전 × 0.25) + (외국인순매도강도 × 0.25) + (베이시스음전 × 0.15) + (이상거래량종목수 × 0.15)
-  → LOW / MEDIUM / HIGH / CRITICAL
-  ```
-- [ ] `[M]` **[테스트]** Vitest unit: 리스크 레벨 산출 경계값 테스트
+- [ ] `[M]` **[테스트]** pytest unit: 리스크 레벨 산출 경계값 테스트
   - 각 입력을 최대로 설정했을 때 `CRITICAL` 반환 확인
-  - 가중치 합산 1.0 상수 검증
+  - 가중치 합산 1.0 상수 검증 (`assert abs(sum(weights) - 1.0) < 1e-9`)
   - `LOW` / `MEDIUM` / `HIGH` / `CRITICAL` 각 임계값 경계 테스트
 - [ ] `[M]` 이벤트 트리거 감지 (지수 ±2% 돌파, 외국인 1,000억 순매도)
-- [ ] `[M]` `IntraMarketAnalysis` Stream 발행 (매 5분)
+- [ ] `[M]` `IntraMarketAnalysis` Python dict 조립 후 Valkey Stream 발행 (`valkey_stream.py`)
 
 #### 장후 시황 분석 (PostMarketAnalysis)
 
-- [ ] `[M]` 17:00 cron 등록
-- [ ] `[M]` 기술적 지표 계산 (MA5/20/60/120, RSI, MACD, 볼린저밴드)
+- [ ] `[M]` 17:00 APScheduler cron 등록
+- [ ] `[M]` 🔴 기술적 지표 계산 — `pandas-ta` 사용 (TA-Lib 미사용)
+  ```python
+  import pandas_ta as ta
+  df.ta.sma(length=20, append=True)   # MA20
+  df.ta.rsi(length=14, append=True)   # RSI(14)
+  df.ta.macd(fast=12, slow=26, signal=9, append=True)  # MACD
+  df.ta.bbands(length=20, append=True)  # 볼린저밴드
+  ```
+- [ ] `[M]` **[테스트]** pytest unit: `pandas-ta` 지표 검증 — 알려진 OHLCV 데이터로 RSI·MACD 예상값과 비교 (허용 오차 0.01 이내)
 - [ ] `[M]` 섹터별 등락률 랭킹 산출
-- [ ] `[L]` 익일 시장 예측 모델 (252거래일 데이터 기반 앙상블)
-- [ ] `[M]` `PostMarketAnalysis` Stream 발행
-- [ ] `[S]` **[테스트]** Vitest integration: `PostMarketAnalysis` JSON 발행 → consumer 측 수신 및 타입 가드 통과 확인 (실제 Valkey)
+- [ ] `[L]` 🔴 익일 시장 예측 모델 (252거래일 데이터 기반 앙상블) — `scikit-learn`
+  ```python
+  from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+  from sklearn.ensemble import VotingClassifier
+  # 252거래일 피처: MA, RSI, MACD, 변동성, 수급 지표
+  # 타깃: 익일 KOSPI 방향 (상승/하락/중립)
+  ```
+- [ ] `[M]` **[테스트]** pytest unit: 앙상블 모델 예측값이 3개 클래스(상승/하락/중립) 중 하나임을 확인, 예측 확률 합이 1.0임을 확인
+- [ ] `[M]` `PostMarketAnalysis` Python dict 조립 후 Valkey Stream 발행
+- [ ] `[S]` **[테스트]** pytest integration: `PostMarketAnalysis` JSON 발행 → Python consumer 측 수신 및 Pydantic 모델 파싱 통과 확인 (실제 Valkey)
 
 #### 팀원1 완료 기준
 
+- [ ] `mypy src/agents/agent1/` 오류 0건 (`--strict` 모드)
 - [ ] PreMarket / IntraMarket / PostMarket 3종 보고서 자동 발행 확인
-- [ ] 외부 API 실제 호출 테스트 전부 통과 (Yahoo Finance, 한국은행, DART)
+- [ ] 외부 API 실제 호출 테스트 전부 통과 (`yfinance`, 한국은행, DART, KIS API)
+- [ ] `pandas-ta` 기술적 지표 예상값 비교 테스트 통과
+- [ ] scikit-learn 앙상블 모델 예측 형식 검증 테스트 통과
 - [ ] `market_score` 경계값 단위 테스트 통과
-- [ ] Stream 발행 통합 테스트 통과
+- [ ] Valkey Stream 발행 통합 테스트 통과 (Python → Python, Python → Node.js 크로스 언어)
 
 ---
 
@@ -685,40 +850,63 @@ export const STREAMS = {
 
 ---
 
-### 7.4 팀원4 — 차트 분석 에이전트 (1.5주)
+### 7.4 팀원4 — 차트 분석 에이전트 (1.5주) [Python 3.12 + FastAPI]
+
+> **구현 언어**: Python 3.12 + FastAPI + uvicorn
+> **주요 패키지**: `pandas-ta` (기술적 지표 130개+, 캔들 패턴 61개), `pandas`, `numpy`, `valkey-py` (Stream), `httpx` (KIS API OHLCV 수집)
+> **진입점**: `src/agents/agent4/main.py`
+> **TA-Lib 미사용**: Windows C 컴파일 빌드 실패 방지 — pandas-ta로 동일 기능 대체
 
 **담당 스트림**: `smart-trade:stock-selection` (Consumer), `smart-trade:trading-orders` (Producer)
 
-#### 기술적 지표 계산
+#### 기술적 지표 계산 (pandas-ta)
 
-- [ ] `[M]` 이동평균 계산 (SMA 5/20/60/120일, EMA 12/26일) — KIS API 일별/분별 OHLCV
-- [ ] `[M]` RSI(14) 계산 및 과매수(>70)/과매도(<30) 판단
-- [ ] `[M]` MACD(12, 26, 9) 계산 — 시그널 교차 감지
-- [ ] `[M]` 볼린저밴드(20, 2) 계산 — 스퀴즈 감지
-- [ ] `[M]` ATR(14) 계산 — 손절선 산출에 사용
-- [ ] `[S]` 스토캐스틱(5/3/3) 계산
-- [ ] `[M]` 피봇 포인트 및 피보나치 되돌림 자동 계산
+- [ ] `[M]` 🔴 KIS API 일별/분별 OHLCV 수집 모듈 (`httpx` 비동기)
+  - DataFrame으로 변환: `pd.DataFrame(ohlcv_list, columns=['open','high','low','close','volume'])`
+- [ ] `[M]` 🔴 `pandas-ta`로 기술적 지표 계산 (TA-Lib 미사용)
+  ```python
+  import pandas_ta as ta
+  df.ta.sma(length=5, append=True)      # SMA5
+  df.ta.sma(length=20, append=True)     # SMA20
+  df.ta.ema(length=12, append=True)     # EMA12
+  df.ta.rsi(length=14, append=True)     # RSI(14)
+  df.ta.macd(fast=12, slow=26, signal=9, append=True)   # MACD
+  df.ta.bbands(length=20, std=2, append=True)           # 볼린저밴드
+  df.ta.atr(length=14, append=True)     # ATR(14) — 손절선 산출
+  df.ta.stoch(k=5, d=3, smooth_k=3, append=True)       # 스토캐스틱
+  df.ta.obv(append=True)                # OBV
+  ```
+- [ ] `[M]` **[테스트]** pytest unit: `pandas-ta` 지표 검증 — 알려진 OHLCV 데이터로 RSI·MACD·ATR 예상값 비교 (허용 오차 0.01 이내)
+- [ ] `[M]` 피봇 포인트 및 피보나치 되돌림 자동 계산 (수식 직접 구현 또는 `pandas-ta`)
 
-#### 캔들 패턴 인식
+#### 캔들 패턴 인식 (pandas-ta 내장 61개)
 
-- [ ] `[M]` 강세 반전 패턴 감지 (망치형, 강세 장악형, 샛별형)
-- [ ] `[M]` 약세 반전 패턴 감지 (유성형, 약세 장악형, 저녁별형)
+- [ ] `[M]` 🔴 강세 반전 패턴 감지 — `pandas-ta` 내장 CDL 함수 사용
+  ```python
+  df.ta.cdl_pattern(name="hammer", append=True)         # 망치형
+  df.ta.cdl_pattern(name="engulfing", append=True)      # 장악형
+  df.ta.cdl_pattern(name="morningstar", append=True)    # 샛별형
+  ```
+- [ ] `[M]` 약세 반전 패턴 감지 — `pandas-ta` CDL 함수
+  ```python
+  df.ta.cdl_pattern(name="shootingstar", append=True)   # 유성형
+  df.ta.cdl_pattern(name="eveningstar", append=True)    # 저녁별형
+  ```
+- [ ] `[S]` **[테스트]** pytest unit: 알려진 캔들 OHLCV 패턴 데이터 입력 → 해당 패턴이 감지됨 확인
 
 #### 매수 시그널 스코어링
 
-- [ ] `[L]` 🔴 `BuySignalScore` 계산 로직 (0~100점)
+- [ ] `[L]` 🔴 `buy_signal_score` 계산 로직 (0~100점, Python 함수)
+  ```python
+  # 추세(30) + 모멘텀(25) + 패턴(20) + 거래량(15) + 지지선(10)
+  # ≥75 → STRONG, 55~74 → NORMAL, 35~54 → WEAK, <35 → NO_SIGNAL
+  def calculate_buy_signal_score(df: pd.DataFrame) -> tuple[float, str]: ...
   ```
-  추세(30) + 모멘텀(25) + 패턴(20) + 거래량(15) + 지지선(10)
-  ```
-  - `≥75` → `STRONG` (전량 매수)
-  - `55~74` → `NORMAL` (1차 분할 매수)
-  - `35~54` → `WEAK` (대기)
-  - `<35` → `NO_SIGNAL` (보류)
-- [ ] `[M]` **[테스트]** Vitest unit: `BuySignalScore` 계산 경계값 단위 테스트
+- [ ] `[M]` **[테스트]** pytest unit: `buy_signal_score` 계산 경계값 단위 테스트
   - 추세/모멘텀/패턴/거래량/지지선 각 카테고리 최대값 → 합계 100 확인
-  - 점수 75 → `STRONG`, 74 → `NORMAL` (경계값 분기 확인)
-  - 점수 55 → `NORMAL`, 54 → `WEAK` (경계값 분기 확인)
-  - 점수 35 → `WEAK`, 34 → `NO_SIGNAL` (경계값 분기 확인)
+  - 점수 75.0 → `STRONG`, 74.9 → `NORMAL` (경계값 분기 확인)
+  - 점수 55.0 → `NORMAL`, 54.9 → `WEAK` (경계값 분기 확인)
+  - 점수 35.0 → `WEAK`, 34.9 → `NO_SIGNAL` (경계값 분기 확인)
 
 #### 매수/매도 기준 수립
 
@@ -726,41 +914,44 @@ export const STREAMS = {
   - 2차 진입 조건: 1차 매수가 대비 -3%
   - 3차 진입 조건: 1차 매수가 대비 -6%
   - 중단 조건: 1차 매수가 대비 -10% 초과
-- [ ] `[M]` 손절선 계산 로직
+- [ ] `[M]` 손절선 계산 로직 (`atr` 컬럼 활용)
   - 1순위: ATR 기반 (`매수가 - ATR × 1.5`)
   - 2순위: 주요 지지선 이탈 (`지지선 강도 7 이상 구간 ±0.5%`)
   - 3순위: 고정 손절 (매수가 기준 -7%)
 - [ ] `[M]` 익절 기준 계산 (종목 유형별: 대형주 +3%/+5%/+8%, 중형주 +4%/+7%/+12% 등)
 - [ ] `[M]` 🔴 트레일링 스탑 로직
   - 활성화: 수익률 +5% 도달
-  - 작동: 최고가 × (1 - 0.03) = 트레일링 손절선
-  - 매 100ms 모니터링 루프에서 갱신
-- [ ] `[M]` **[테스트]** Vitest unit: 트레일링 스탑 시나리오 검증
-  - 수익률 +5% 도달 시 트레일링 스탑 활성화 플래그 `true` 확인
+  - 작동: `최고가 × (1 - 0.03)` = 트레일링 손절선
+  - 매 100ms asyncio 루프에서 갱신
+- [ ] `[M]` **[테스트]** pytest unit: 트레일링 스탑 시나리오 검증
+  - 수익률 +5% 도달 시 트레일링 스탑 활성화 플래그 `True` 확인
   - 최고가 갱신 시 손절선이 `최고가 × 0.97`로 상향 갱신됨 확인
   - 현재가가 `최고가 × 0.97` 이하로 하락 시 `SELL` 신호 발생 확인
 
 #### 시간 기반 청산 신호
 
-- [ ] `[M]` 🔴 15:00 cron — 손실 포지션 정리 신호 (`SellReason: 'TIME_BASED_CLOSE'`)
-- [ ] `[M]` 🔴 15:10 cron — 수익 미달 포지션 정리 신호
-- [ ] `[M]` 🔴 15:20 cron — 전량 강제 청산 신호 (`SellReason: 'TIME_BASED_CLOSE'`)
-- [ ] `[M]` **[테스트]** Vitest unit: 시간 기반 청산 신호 자동 생성 검증 (시간 Mock 사용)
-  - 시각을 15:20으로 Mock 설정 → 보유 포지션 전량에 대한 `SELL` 신호 자동 생성 확인
-  - `SellReason`이 `'TIME_BASED_CLOSE'`임을 확인
+- [ ] `[M]` 🔴 15:00 APScheduler cron — 손실 포지션 정리 신호 (`sell_reason: 'TIME_BASED_CLOSE'`)
+- [ ] `[M]` 🔴 15:10 APScheduler cron — 수익 미달 포지션 정리 신호
+- [ ] `[M]` 🔴 15:20 APScheduler cron — 전량 강제 청산 신호 (`sell_reason: 'TIME_BASED_CLOSE'`)
+- [ ] `[M]` **[테스트]** pytest unit: 시간 기반 청산 신호 자동 생성 검증 (datetime Mock 사용)
+  - `datetime.now()`를 15:20으로 Mock → 보유 포지션 전량에 대한 `SELL` 신호 자동 생성 확인
+  - `sell_reason`이 `'TIME_BASED_CLOSE'`임을 확인
 
 #### 출력 및 전달
 
-- [ ] `[M]` 🔴 `TradingOrderMessage[]` 조립 후 Valkey Stream `XADD`
-- [ ] `[S]` **[테스트]** Vitest integration: `TradingOrderMessage[]` 발행 → consumer 수신 및 타입 가드 통과 확인 (실제 Valkey)
-- [ ] `[S]` 분석 결과 PostgreSQL 저장 (추후 백테스팅 활용)
+- [ ] `[M]` 🔴 `TradingOrderMessage` Pydantic 모델 조립 후 Valkey Stream 발행 (`valkey_stream.py`)
+- [ ] `[S]` **[테스트]** pytest integration: `TradingOrderMessage` JSON 발행 → Node.js(팀원5) consumer 수신 및 타입 가드 통과 확인 (실제 Valkey, 크로스 언어)
+- [ ] `[S]` 분석 결과 PostgreSQL 저장 (`asyncpg` 또는 `psycopg3`, 추후 백테스팅 활용)
 
 #### 팀원4 완료 기준
 
-- [ ] `BuySignalScore` 경계값 단위 테스트 전부 통과
+- [ ] `mypy src/agents/agent4/` 오류 0건 (`--strict` 모드)
+- [ ] `pandas-ta` 기술적 지표 예상값 비교 테스트 통과 (RSI, MACD, ATR 허용 오차 0.01 이내)
+- [ ] 캔들 패턴 감지 테스트 통과 (알려진 OHLCV 데이터 기준)
+- [ ] `buy_signal_score` 경계값 단위 테스트 전부 통과
 - [ ] 트레일링 스탑 시나리오 단위 테스트 통과
-- [ ] 시간 기반 청산 신호 자동 생성 테스트 통과 (시간 Mock)
-- [ ] `TradingOrderMessage` Stream 통합 테스트 통과
+- [ ] 시간 기반 청산 신호 자동 생성 테스트 통과 (datetime Mock)
+- [ ] `TradingOrderMessage` Stream 발행 및 크로스 언어(Python → Node.js) 통합 테스트 통과
 
 ---
 
@@ -882,7 +1073,10 @@ export const STREAMS = {
 ### 7.6 Phase 3 전체 완료 게이트
 
 - [ ] 팀원1 ~ 팀원5 모든 완료 기준 체크리스트 통과
-- [ ] **[Phase 3 완료 게이트]** Playwright MCP로 Grafana 대시보드에서 5개 에이전트 상태 패널이 모두 `GREEN`으로 표시되는지 시각 확인 (`tests/e2e/screenshots/phase-3/grafana-all-agents-green.png`)
+- [ ] `mypy src/agents/agent1/ src/agents/agent4/ src/shared/python/` — 오류 0건 (`--strict`)
+- [ ] `tsc --noEmit` — 오류 0건 (Node.js 에이전트 팀원2·3·5)
+- [ ] 크로스 언어 통합 테스트 통과 (Python → Node.js, Node.js → Python Stream 메시지 교환)
+- [ ] **[Phase 3 완료 게이트]** Playwright MCP로 **Grafana Cloud** 대시보드에서 5개 에이전트 상태 패널이 모두 `GREEN`으로 표시되는지 시각 확인 (`tests/e2e/screenshots/phase-3/grafana-cloud-all-agents-green.png`)
 
 ---
 
@@ -962,18 +1156,23 @@ export const STREAMS = {
   - Circuit Breaker 발동 횟수 월 1회 이하 여부
 - [ ] `[M]` **[테스트]** Playwright MCP: 모의투자 성과 Grafana 대시보드(MDD, 승률, 수익률 패널) 스크린샷 수집 (`tests/e2e/screenshots/phase-4/`)
 
-#### 8.6 모니터링 대시보드
+#### 8.6 모니터링 대시보드 (Grafana Cloud)
 
-- [ ] `[L]` Grafana 대시보드 구성
-  - 에이전트별 프로세스 상태 패널
-  - 실시간 포트폴리오 손익 패널
+- [ ] `[L]` 🔴 **Grafana Cloud** 무료 티어 계정 생성 및 데이터소스 연결
+  - PostgreSQL 데이터소스 연결 (포트폴리오·주문 데이터)
+  - JSON 파일 로그 → Grafana Cloud Loki로 전송 (Grafana Agent 설치)
+- [ ] `[L]` Grafana Cloud 대시보드 구성
+  - 에이전트별 프로세스 상태 패널 (PM2 상태 기반)
+  - 실시간 포트폴리오 손익 패널 (PostgreSQL `portfolio_snapshots` 조회)
   - Valkey Stream 처리 지연 패널
   - Gemini API 호출 수 / 남은 한도 패널
   - Circuit Breaker 상태 패널
   - WebSocket 연결 상태 패널
-- [ ] `[M]` Prometheus 메트릭 수집 설정 (에이전트별 커스텀 메트릭)
-- [ ] `[S]` Loki 로그 패널 (에이전트별 필터)
-- [ ] `[M]` Grafana 알림 규칙 설정 (WebSocket 단절, Circuit Breaker 발동)
+- [ ] `[M]` Grafana Agent 설치 및 JSON 로그 파일 → Grafana Cloud Loki 전송 설정
+  - `logs/agent1.jsonl`, `logs/agent2.jsonl` 등 → Loki 로그 스트림
+- [ ] `[M]` Grafana Cloud 알림 규칙 설정 (WebSocket 단절, Circuit Breaker 발동)
+  - Alerting → Contact points → Telegram/Discord 연동
+- [ ] `[S]` **참고**: Prometheus 로컬 컨테이너는 운영 단계(`--profile monitoring`)에서만 실행. 개발·모의투자 단계에서는 Grafana Cloud 무료 메트릭 수집 활용
 
 ### 완료 기준 (Definition of Done)
 
@@ -981,7 +1180,7 @@ export const STREAMS = {
 - [ ] 운영 타임라인 8개 체크포인트 모두 자동 동작 확인
 - [ ] 주요 KPI 3개 이상 달성 (승률 55%+, MDD -15%-, 주문 지연 1초-)
 - [ ] 실전 전환 Go/No-Go 리뷰 완료
-- [ ] **[Phase 4 완료 게이트]** Playwright MCP로 전체 Grafana 대시보드 패널 `GREEN` 상태 스크린샷 확보 (`tests/e2e/screenshots/phase-4/grafana-final-green.png`), 빈 패널 0개 확인
+- [ ] **[Phase 4 완료 게이트]** Playwright MCP로 **Grafana Cloud** 전체 대시보드 패널 `GREEN` 상태 스크린샷 확보 (`tests/e2e/screenshots/phase-4/grafana-cloud-final-green.png`), 빈 패널 0개 확인
 
 ---
 
@@ -1031,16 +1230,18 @@ export const STREAMS = {
   - PostgreSQL/Valkey 장애 대응 절차
 - [ ] `[S]` 텔레그램 봇 명령어 사용 가이드
 
-#### 9.4 Grafana 대시보드 완성 및 검증
+#### 9.4 Grafana Cloud 대시보드 완성 및 운영 모니터링 프로파일 활성화
 
-- [ ] `[M]` 실전 운영 기준 Grafana 대시보드 최종 구성 (모의투자 대비 임계값 조정)
-- [ ] `[M]` **[테스트]** Playwright MCP: 전체 Grafana 대시보드 패널 정상 렌더링 스크린샷 확보 (`tests/e2e/screenshots/phase-5/grafana-live-dashboard.png`), 빈 패널 0개 확인
+- [ ] `[M]` 실전 운영 기준 **Grafana Cloud** 대시보드 최종 구성 (모의투자 대비 임계값 조정)
+- [ ] `[M]` 운영 단계 모니터링 프로파일 활성화: `podman-compose --profile monitoring up -d` → Prometheus 컨테이너 추가
+  - Prometheus → Grafana Cloud Remote Write 설정
+- [ ] `[M]` **[테스트]** Playwright MCP: 전체 **Grafana Cloud** 대시보드 패널 정상 렌더링 스크린샷 확보 (`tests/e2e/screenshots/phase-5/grafana-cloud-live-dashboard.png`), 빈 패널 0개 확인
 - [ ] `[M]` **[테스트]** Telegram / Discord / 이메일 각 채널로 테스트 알림 발송 → 실제 수신 확인 (3개 채널 전부)
 
 #### 9.5 최종 점검
 
-- [ ] `[S]` 바이러스 백신 예외 등록 확인 (프로젝트 폴더, Node.js)
-- [ ] `[S]` PM2 시작 프로그램 등록 확인 (`pm2 startup`)
+- [ ] `[S]` 바이러스 백신 예외 등록 확인 (프로젝트 폴더, Node.js, Python)
+- [ ] `[S]` PM2 시작 프로그램 등록 확인 (`pm2 startup`) — Python 에이전트 포함
 - [ ] `[S]` UPS(무정전전원장치) 구비 확인
 - [ ] `[S]` 월별 성과 리포트 자동 생성 스케줄 확인
 
@@ -1050,7 +1251,7 @@ export const STREAMS = {
 - [ ] 실전 계좌 소액 테스트 주문 → 체결 확인
 - [ ] 운영 매뉴얼 및 장애 런북 문서화 완료
 - [ ] Telegram / Discord / 이메일 알림 실제 수신 확인
-- [ ] **[Phase 5 완료 게이트]** Playwright MCP로 실전 Grafana 대시보드 전체 패널 정상 스크린샷 확보
+- [ ] **[Phase 5 완료 게이트]** Playwright MCP로 실전 **Grafana Cloud** 대시보드 전체 패널 정상 스크린샷 확보 (`tests/e2e/screenshots/phase-5/grafana-cloud-live-dashboard.png`)
 - [ ] 1주 이상 실전 운영 후 이상 없음 확인
 
 ---
@@ -1059,14 +1260,20 @@ export const STREAMS = {
 
 ### Valkey Stream 구조
 
-| 스트림 이름 | Producer | Consumer | 발행 주기 |
-|------------|----------|----------|---------|
-| `smart-trade:market-analysis` | 팀원1 | 팀원3 | 08:30 (장전), 5분 (장중), 17:00 (장후) |
-| `smart-trade:news-signals` | 팀원2 | 팀원3 | 5분 (장중), 상시 |
-| `smart-trade:stock-selection` | 팀원3 | 팀원4 | 08:45, 이벤트 기반 |
-| `smart-trade:trading-orders` | 팀원4 | 팀원5 | 09:00~15:20, 이벤트 기반 |
+| 스트림 이름 | Producer | Consumer | 발행 주기 | 메시지 형식 |
+|------------|----------|----------|---------|-----------|
+| `smart-trade:market-analysis` | 팀원1 (Python) | 팀원3 (Node.js) | 08:30 (장전), 5분 (장중), 17:00 (장후) | UTF-8 JSON, snake_case |
+| `smart-trade:news-signals` | 팀원2 (Node.js) | 팀원3 (Node.js) | 5분 (장중), 상시 | UTF-8 JSON, snake_case |
+| `smart-trade:stock-selection` | 팀원3 (Node.js) | 팀원4 (Python) | 08:45, 이벤트 기반 | UTF-8 JSON, snake_case |
+| `smart-trade:trading-orders` | 팀원4 (Python) | 팀원5 (Node.js) | 09:00~15:20, 이벤트 기반 | UTF-8 JSON, snake_case |
 
-### 핵심 TypeScript 인터페이스
+> **크로스 언어 계약**: 모든 스트림 메시지는 UTF-8 JSON, **snake_case** 필드명 사용. Python 측은 `src/shared/python/types.py` Pydantic 모델, Node.js 측은 `src/shared/types/` TypeScript 인터페이스로 동일 스키마를 표현한다.
+
+### 핵심 타입 정의 (TypeScript ↔ Python Pydantic 매핑)
+
+> Node.js 에이전트는 TypeScript 인터페이스, Python 에이전트는 Pydantic v2 모델로 동일 스키마를 정의한다. Valkey Stream에서 읽은 JSON의 필드명은 snake_case이며, 양쪽 언어에서 동일하게 파싱된다.
+
+### 핵심 TypeScript 인터페이스 (팀원2·3·5 Node.js 사용)
 
 ```typescript
 // 팀원1 출력 (팀원3 소비)
@@ -1165,37 +1372,43 @@ type SellReason =
 
 ### M0 — 개발 환경 완비 (Phase 0 완료)
 
-- [ ] WSL2 + Podman + Node.js 22 + PM2 설치 완료
+- [ ] WSL2 + Podman + Node.js 22 + Python 3.12 + PM2 설치 완료
+- [ ] Python 가상환경 `.venv` 생성 및 패키지 설치 완료 (`requirements.txt`)
+- [ ] mypy strict 설정 완료 (`mypy.ini`)
 - [ ] KIS API 모의투자 키 발급 완료
 - [ ] Gemini API 키 발급 완료
 - [ ] `.env` 파일 구성 완료 (Git 제외 확인)
+- [ ] `.venv/` 폴더 Git 제외 확인
 - [ ] Playwright MCP 설치 및 `tests/e2e/` 디렉토리 구조 초기화 완료
 
 ### M1 — 인프라 가동 (Phase 1 완료)
 
-- [ ] Podman Compose 6개 서비스 모두 실행
+- [ ] Podman Compose **2개 서비스**(Valkey, PostgreSQL) 실행 (`podman-compose up -d`)
+- [ ] `ecosystem.config.js` — 팀원1·4 `interpreter: 'python3'` 설정 확인
 - [ ] PostgreSQL 3개 테이블 마이그레이션 완료 + CRUD 통합 테스트 통과
 - [ ] Valkey Stream 기본 동작 검증 + producer/consumer 왕복 테스트 통과
 - [ ] KIS 모의 계정 잔고 조회 실제 호출 성공
-- [ ] Playwright MCP: Grafana(`:3000`) 기본 대시보드 렌더링 스크린샷 확보
+- [ ] Playwright MCP: **Grafana Cloud** 기본 대시보드 렌더링 스크린샷 확보
 
 ### M2 — 공통 코드 완비 (Phase 2 완료)
 
-- [ ] 에이전트 간 TypeScript 타입 계약 완성 (`any` 타입 0건)
-- [ ] Valkey Stream Producer/Consumer 클래스 완성 + 통합 테스트 통과
+- [ ] Node.js 에이전트 간 TypeScript 타입 계약 완성 (`any` 타입 0건)
+- [ ] Python 공통 모듈 완성 (`valkey_stream.py`, `types.py`, `logger.py`) — `mypy --strict` 0건
+- [ ] Node.js `StreamProducer/Consumer` + Python `StreamPublisher/Consumer` 통합 테스트 통과
+- [ ] 크로스 언어 통합 테스트 통과 (Python → Node.js, Node.js → Python)
 - [ ] Gemini BullMQ Rate Limiter timing 테스트 통과
 - [ ] Circuit Breaker 상태 전이 테스트 통과 (CLOSED → OPEN → HALF_OPEN → CLOSED)
 - [ ] Telegram/Discord 실제 메시지 수신 성공
-- [ ] Playwright MCP: Grafana Loki 패널 테스트 로그 조회 시각 확인
+- [ ] Playwright MCP: **Grafana Cloud** 대시보드 로그 조회 시각 확인
 
 ### M3 — 에이전트 구현 완료 (Phase 3 완료)
 
-- [ ] 팀원1: PreMarket/IntraMarket/PostMarket 3종 보고서 자동 발행 + 각 외부 API 실제 호출 테스트 통과
-- [ ] 팀원2: 뉴스 수집 + Gemini 감성 분석 + 키워드 폴백 정상 동작 + 페이로드 민감 정보 스캔 테스트 통과
-- [ ] 팀원3: 07:00 블랙리스트 갱신 + 08:45 종목 선정 자동 실행 + TotalScore 단위 테스트 통과
-- [ ] 팀원4: BuySignalScore 경계값 테스트 통과 + 15:20 강제 청산 신호 발행 테스트 통과
-- [ ] 팀원5: KIS API 모의 주문 체결 + 손실 한도 하드코딩 검증 + 긴급청산 180,000ms 이내
-- [ ] Playwright MCP: 5개 에이전트 상태 패널 전부 `GREEN` 스크린샷 확보
+- [ ] 팀원1 (Python): PreMarket/IntraMarket/PostMarket 3종 보고서 자동 발행 + `yfinance`/한국은행/DART API 실제 호출 테스트 통과 + `pandas-ta` 지표 검증 + scikit-learn 앙상블 모델 예측 형식 확인
+- [ ] 팀원2 (Node.js): 뉴스 수집 + Gemini 감성 분석 + 키워드 폴백 정상 동작 + 페이로드 민감 정보 스캔 테스트 통과
+- [ ] 팀원3 (Node.js): 07:00 블랙리스트 갱신 + 08:45 종목 선정 자동 실행 + TotalScore 단위 테스트 통과
+- [ ] 팀원4 (Python): `buy_signal_score` 경계값 테스트 통과 + `pandas-ta` 지표·캔들 패턴 테스트 통과 + 15:20 강제 청산 신호 발행 테스트 통과 + `mypy --strict` 0건
+- [ ] 팀원5 (Node.js): KIS API 모의 주문 체결 + 손실 한도 하드코딩 검증 + 긴급청산 180,000ms 이내
+- [ ] Playwright MCP: **Grafana Cloud** 5개 에이전트 상태 패널 전부 `GREEN` 스크린샷 확보
 
 ### M4 — 모의투자 검증 완료 (Phase 4 완료)
 
@@ -1203,9 +1416,9 @@ type SellReason =
 - [ ] 운영 타임라인 자동화 8개 체크포인트 통과
 - [ ] 긴급 청산 180,000ms 이내 확인
 - [ ] RISK_LEVELS 하드코딩 회귀 테스트 CI 통과
-- [ ] Grafana 모니터링 대시보드 완성
+- [ ] **Grafana Cloud** 모니터링 대시보드 완성
 - [ ] 실전 전환 Go/No-Go 리뷰 승인
-- [ ] Playwright MCP: 전체 대시보드 패널 `GREEN` 스크린샷 확보
+- [ ] Playwright MCP: **Grafana Cloud** 전체 대시보드 패널 `GREEN` 스크린샷 확보
 
 ### M5 — 실전 운영 시작 (Phase 5 완료)
 
@@ -1213,7 +1426,8 @@ type SellReason =
 - [ ] 실전 소액 테스트 주문 체결 성공
 - [ ] Telegram / Discord / 이메일 실제 수신 확인 (3채널)
 - [ ] 운영 매뉴얼 + 장애 런북 완성
-- [ ] Playwright MCP: 실전 Grafana 대시보드 전체 패널 스크린샷 확보
+- [ ] 운영 단계 모니터링 프로파일 활성화 (`--profile monitoring` Prometheus 추가)
+- [ ] Playwright MCP: 실전 **Grafana Cloud** 대시보드 전체 패널 스크린샷 확보
 - [ ] 단계적 자금 투입 1단계 시작
 
 ---
@@ -1294,7 +1508,43 @@ try {
 }
 ```
 
-### 코드 품질 자동화
+### Python 코딩 표준 (팀원1·팀원4)
+
+```
+1. Any 타입 절대 금지 (mypy --strict 필수)
+   - 대안: 구체적 타입 힌트, TypeVar, Protocol, Pydantic 모델
+   - mypy.ini: disallow_any_generics = true, warn_return_any = true
+
+2. Pydantic v2 모델로 에이전트 간 데이터 검증
+   class PreMarketAnalysis(BaseModel):
+       model_config = ConfigDict(strict=True)
+       market_direction_score: float   # -100.0 ~ 100.0
+       market_direction_label: Literal['STRONG_BULL', 'BULL', 'NEUTRAL', 'BEAR', 'STRONG_BEAR']
+
+3. 들여쓰기: 4 spaces (PEP 8 표준, TypeScript의 2 spaces와 구분)
+
+4. 비동기 코드: async def + asyncio 기반
+   - FastAPI 라우터: async def handler()
+   - Valkey 클라이언트: valkey-py asyncio 모드
+
+5. pandas-ta 사용 (TA-Lib 금지)
+   - TA-Lib: Windows C 컴파일 빌드 실패 빈번 → 사용 금지
+   - pandas-ta: pip 설치만으로 동일 기능 제공
+
+6. Valkey Streams JSON 필드명: snake_case 필수
+   {"market_direction_score": 75, "market_direction_label": "BULL"}
+   (Node.js TypeScript 측에서는 camelCase로 변환하여 사용)
+```
+
+### Python 코드 품질 자동화
+
+```bash
+# Python 에이전트 (팀원1·팀원4) 품질 명령어
+mypy src/agents/agent1/ src/agents/agent4/ src/shared/python/ --strict
+python -m pytest tests/unit/agent1/ tests/unit/agent4/ tests/integration/ -v
+```
+
+### 코드 품질 자동화 (Node.js)
 
 ```bash
 # package.json scripts
@@ -1340,18 +1590,23 @@ export const SCHEDULE = {
 
 ### 테스트 도구 매핑
 
-| 대상 | 도구 | 비고 |
-|------|------|------|
-| API 연동 (KIS REST/WebSocket, Gemini, DART, 한국은행) | Vitest + 실제 API (모의 계정) | Mock 금지 |
-| 비즈니스 로직 (스코어링, 손절, 리스크 레벨) | Vitest unit test | 경계값·엣지케이스 필수 |
-| Valkey Stream / BullMQ 연동 | Vitest integration test | 실제 Valkey 인스턴스 사용 |
-| WebSocket (KIS H0STCNT0 등) | Vitest + ws 클라이언트 | 재연결·단절 시나리오 포함 |
-| Grafana 대시보드 / 웹 UI | Playwright MCP | 화면 렌더링·패널 데이터 시각 확인 |
-| 전체 파이프라인 E2E | Playwright MCP | Grafana 브라우저 시각 확인 |
+| 대상 | 언어 | 도구 | 비고 |
+|------|------|------|------|
+| API 연동 (KIS REST/WebSocket, Gemini, DART, 한국은행) | Node.js | Vitest + 실제 API (모의 계정) | Mock 금지 |
+| API 연동 (yfinance, 한국은행, KIS API) | Python | pytest + 실제 API | Mock 금지 |
+| 비즈니스 로직 (TotalScore, 손절, 리스크 레벨) | Node.js | Vitest unit test | 경계값·엣지케이스 필수 |
+| 비즈니스 로직 (buy_signal_score, market_score, pandas-ta) | Python | pytest unit test | 경계값·엣지케이스 필수 |
+| pandas-ta 기술적 지표 검증 | Python | pytest unit test | 알려진 OHLCV 데이터로 예상값 비교 |
+| Valkey Stream / BullMQ 연동 (Node.js) | Node.js | Vitest integration test | 실제 Valkey 인스턴스 사용 |
+| Valkey Stream 연동 (Python) | Python | pytest integration test (`pytest-asyncio`) | 실제 Valkey 인스턴스 사용 |
+| 크로스 언어 통합 (Python publish → Node.js consume) | 혼합 | pytest + Vitest 조합 | 실제 Valkey 인스턴스 |
+| WebSocket (KIS H0STCNT0 등) | Node.js | Vitest + ws 클라이언트 | 재연결·단절 시나리오 포함 |
+| Grafana Cloud 대시보드 / 웹 UI | - | Playwright MCP | 화면 렌더링·패널 데이터 시각 확인 |
+| 전체 파이프라인 E2E | - | Playwright MCP | Grafana Cloud 브라우저 시각 확인 |
 
 ### Playwright MCP 활용 규칙
 
-- Grafana(`:3000`) 대시보드 패널의 데이터 정상 표시를 스크린샷으로 확인한다
+- **Grafana Cloud** 대시보드 패널의 데이터 정상 표시를 스크린샷으로 확인한다 (로컬 `:3000` 아님)
 - 각 Phase 완료 게이트에서 반드시 Playwright MCP 시각 확인을 수행한다
 - E2E 테스트 파일은 `tests/e2e/*.spec.ts`에 저장한다
 - Phase별 스크린샷은 `tests/e2e/screenshots/phase-N/`에 보관한다
@@ -1360,17 +1615,23 @@ export const SCHEDULE = {
 
 ```
 tests/
-├── unit/              # Vitest 단위 테스트
-│   ├── agent1/
-│   ├── agent2/
-│   ├── agent3/
-│   ├── agent4/
-│   └── agent5/
-├── integration/       # Vitest 통합 테스트 (실제 Valkey, PostgreSQL)
+├── unit/                  # Node.js Vitest 단위 테스트
+│   ├── agent2/            # 팀원2 뉴스 분석 (Node.js)
+│   ├── agent3/            # 팀원3 종목 선정 (Node.js)
+│   └── agent5/            # 팀원5 매매 처리 (Node.js)
+├── integration/           # Node.js Vitest 통합 테스트 (실제 Valkey, PostgreSQL)
 │   ├── valkey-stream/
 │   ├── bullmq/
 │   └── db/
-└── e2e/               # Playwright MCP E2E 테스트
+├── python/                # Python pytest 테스트
+│   ├── unit/
+│   │   ├── agent1/        # 팀원1 시황 분석 (pytest)
+│   │   └── agent4/        # 팀원4 차트 분석 (pytest)
+│   ├── integration/       # Python 통합 테스트 (pytest-asyncio + 실제 Valkey)
+│   │   ├── valkey_stream/
+│   │   └── cross_language/ # 크로스 언어 통합 테스트
+│   └── conftest.py
+└── e2e/                   # Playwright MCP E2E 테스트
     ├── grafana-phase1.spec.ts
     ├── grafana-phase2.spec.ts
     ├── grafana-phase3.spec.ts
@@ -1385,18 +1646,23 @@ tests/
 
 ### 핵심 테스트 항목 (CI 필수 포함)
 
-| 테스트 | 도구 | CI 포함 |
-|--------|------|---------|
-| TypeScript `any` 타입 0건 | ESLint + tsc | yes |
-| Gemini 페이로드 민감 정보 스캔 | Vitest unit | yes |
-| RISK_LEVELS 하드코딩 값 오버라이드 불가 | Vitest unit | yes |
-| Valkey SET NX 중복 주문 차단 | Vitest integration | yes |
-| Circuit Breaker 상태 전이 전체 시나리오 | Vitest unit | yes |
-| 긴급 청산 3분(180,000ms) 이내 완료 | Vitest performance | yes |
-| Grafana 대시보드 패널 렌더링 | Playwright MCP | Phase 완료 시 |
+| 테스트 | 언어 | 도구 | CI 포함 |
+|--------|------|------|---------|
+| TypeScript `any` 타입 0건 | Node.js | ESLint + tsc | yes |
+| Python `Any` 타입 0건 | Python | mypy --strict | yes |
+| pandas-ta RSI/MACD/ATR 예상값 비교 | Python | pytest unit | yes |
+| Gemini 페이로드 민감 정보 스캔 | Node.js | Vitest unit | yes |
+| RISK_LEVELS 하드코딩 값 오버라이드 불가 | Node.js | Vitest unit | yes |
+| Valkey SET NX 중복 주문 차단 | Node.js | Vitest integration | yes |
+| Python Valkey Stream 왕복 통합 | Python | pytest integration | yes |
+| 크로스 언어 통합 (Python → Node.js) | 혼합 | pytest + Vitest | yes |
+| Circuit Breaker 상태 전이 전체 시나리오 | Node.js | Vitest unit | yes |
+| 긴급 청산 3분(180,000ms) 이내 완료 | Node.js | Vitest performance | yes |
+| Grafana Cloud 대시보드 패널 렌더링 | - | Playwright MCP | Phase 완료 시 |
 
 ---
 
 *이 로드맵은 살아있는 문서입니다. 각 Phase 완료 후 실제 소요 기간과 발견된 이슈를 반영하여 업데이트하세요.*
 
-*작성일: 2026-05-10 | 기준 문서: 주식_자동매매_서비스_기획안.md, trade-plan/ 에이전트별 스펙*
+*작성일: 2026-05-10 | 최종 수정: 2026-05-11 | 기준 문서: 주식_자동매매_서비스_기획안.md, trade-plan/ 에이전트별 스펙*
+*기술 스택 변경: 팀원1·팀원4 Python 3.12 + FastAPI 전환, Grafana Cloud 무료 티어로 전환, Podman Compose 2개 핵심 컨테이너로 경량화*

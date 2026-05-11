@@ -1,0 +1,189 @@
+{
+  "tasks": [
+    {
+      "id": "3fe51dcc-a753-44a4-a6f5-5cb3e63179db",
+      "name": "WSL2 활성화 및 Ubuntu 22.04 설치",
+      "description": "Windows Subsystem for Linux 2를 활성화하고 Ubuntu 22.04를 설치한다. Podman Desktop의 WSL2 연동을 위한 선행 조건이다.",
+      "notes": "Windows 11 환경이므로 WSL2가 기본 지원됨. 이미 WSL2가 활성화된 경우 Ubuntu 22.04 설치만 진행.",
+      "status": "pending",
+      "dependencies": [],
+      "createdAt": "2026-05-11T01:37:26.934Z",
+      "updatedAt": "2026-05-11T01:37:26.934Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "4.1 시스템 환경 준비 섹션",
+          "lineStart": 135,
+          "lineEnd": 145
+        }
+      ],
+      "implementationGuide": "1. PowerShell(관리자)에서 `wsl --install` 실행\n2. 재부팅 후 Ubuntu 22.04 초기 설정(사용자명/비밀번호) 완료\n3. `wsl -l -v` 실행하여 Ubuntu-22.04가 VERSION 2로 표시되는지 확인\n4. 이미 설치된 경우: `wsl --set-default-version 2` 로 버전 확인 및 변경",
+      "verificationCriteria": "`wsl -l -v` 출력에 'Ubuntu-22.04'가 STATE=Running, VERSION=2로 표시되어야 한다.",
+      "analysisResult": "ROADMAP.md Phase 4 \"환경 구축\"의 첫 번째 섹션(4.1)인 Windows 개발 환경 준비 작업이다. 현재 프로젝트는 기획 단계로 구현 코드가 없으며, 이 8개 항목은 이후 모든 구현 작업의 선행 조건이다. 태스크는 3개 그룹으로 나뉜다: (A) WSL2→Podman 순서 필요, (B) Node.js→PM2→TypeScript/tsx 순서 필요, (C) Git/절전/Windows Update 독립 실행 가능."
+    },
+    {
+      "id": "e22050b8-4ec2-44cf-9b06-433913436e99",
+      "name": "Podman Desktop 설치 및 WSL2 연동",
+      "description": "Docker Desktop 대신 Podman Desktop을 설치하고 WSL2와 연동한다. podman-compose.yml로 인프라 컨테이너(Valkey, PostgreSQL, Grafana 등)를 실행하기 위한 필수 환경이다.",
+      "notes": "shrimp-rules.md 금지 사항: Docker Desktop 사용 불가. 반드시 Podman으로 대체.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "3fe51dcc-a753-44a4-a6f5-5cb3e63179db"
+        }
+      ],
+      "createdAt": "2026-05-11T01:37:26.934Z",
+      "updatedAt": "2026-05-11T01:37:26.934Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "4.1 시스템 환경 준비 섹션",
+          "lineStart": 135,
+          "lineEnd": 145
+        }
+      ],
+      "implementationGuide": "1. Podman Desktop 공식 다운로드 페이지에서 설치 파일 다운로드 및 설치\n2. Podman Desktop 실행 후 Settings > Resources > Podman Machine 생성 (WSL2 기반 선택)\n3. `podman --version` 실행하여 설치 확인\n4. `podman run hello-world` 로 동작 확인",
+      "verificationCriteria": "`podman --version`이 정상 출력되고 `podman run hello-world`가 성공해야 한다.",
+      "analysisResult": "ROADMAP.md Phase 4 \"환경 구축\"의 첫 번째 섹션(4.1)인 Windows 개발 환경 준비 작업이다. 현재 프로젝트는 기획 단계로 구현 코드가 없으며, 이 8개 항목은 이후 모든 구현 작업의 선행 조건이다. 태스크는 3개 그룹으로 나뉜다: (A) WSL2→Podman 순서 필요, (B) Node.js→PM2→TypeScript/tsx 순서 필요, (C) Git/절전/Windows Update 독립 실행 가능."
+    },
+    {
+      "id": "e50bb96b-d0f6-44ce-a04d-ff66fbbc4425",
+      "name": "Node.js 22 LTS 설치",
+      "description": "프로젝트 런타임인 Node.js 22 LTS를 설치한다. PM2, TypeScript, tsx 전역 설치의 선행 조건이다.",
+      "notes": "반드시 v22 LTS 사용. v20 이하는 프로젝트 런타임 요구사항 불충족.",
+      "status": "pending",
+      "dependencies": [],
+      "createdAt": "2026-05-11T01:37:26.934Z",
+      "updatedAt": "2026-05-11T01:37:26.934Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "4.1 시스템 환경 준비 섹션",
+          "lineStart": 135,
+          "lineEnd": 145
+        }
+      ],
+      "implementationGuide": "1. 이미 설치된 경우: `node -v`로 버전 확인, v22.x.x이면 스킵\n2. 미설치 또는 구버전인 경우: `winget install OpenJS.NodeJS.LTS` 실행\n3. 새 터미널 열고 `node -v`, `npm -v` 확인",
+      "verificationCriteria": "`node -v` 출력이 v22.x.x 형식이어야 한다.",
+      "analysisResult": "ROADMAP.md Phase 4 \"환경 구축\"의 첫 번째 섹션(4.1)인 Windows 개발 환경 준비 작업이다. 현재 프로젝트는 기획 단계로 구현 코드가 없으며, 이 8개 항목은 이후 모든 구현 작업의 선행 조건이다. 태스크는 3개 그룹으로 나뉜다: (A) WSL2→Podman 순서 필요, (B) Node.js→PM2→TypeScript/tsx 순서 필요, (C) Git/절전/Windows Update 독립 실행 가능."
+    },
+    {
+      "id": "c82f0f13-8093-453a-9be1-7682c81b3b0e",
+      "name": "Git 설치 및 전역 user 설정",
+      "description": "Git을 설치하고 전역 user.name, user.email을 설정한다.",
+      "status": "pending",
+      "dependencies": [],
+      "createdAt": "2026-05-11T01:37:26.934Z",
+      "updatedAt": "2026-05-11T01:37:26.934Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "4.1 시스템 환경 준비 섹션",
+          "lineStart": 135,
+          "lineEnd": 145
+        }
+      ],
+      "implementationGuide": "1. `git --version`으로 설치 여부 확인\n2. 미설치인 경우: `winget install Git.Git` 실행\n3. `git config --global user.name \"saintoss\"` 실행\n4. `git config --global user.email \"saintoss@lgcns.com\"` 실행\n5. `git config --global --list`로 설정 확인",
+      "verificationCriteria": "`git config --global --list`에 user.name=saintoss, user.email=saintoss@lgcns.com이 출력되어야 한다.",
+      "analysisResult": "ROADMAP.md Phase 4 \"환경 구축\"의 첫 번째 섹션(4.1)인 Windows 개발 환경 준비 작업이다. 현재 프로젝트는 기획 단계로 구현 코드가 없으며, 이 8개 항목은 이후 모든 구현 작업의 선행 조건이다. 태스크는 3개 그룹으로 나뉜다: (A) WSL2→Podman 순서 필요, (B) Node.js→PM2→TypeScript/tsx 순서 필요, (C) Git/절전/Windows Update 독립 실행 가능."
+    },
+    {
+      "id": "52df7229-21c1-40e0-a391-ccf648aa32be",
+      "name": "PM2 전역 설치",
+      "description": "에이전트 프로세스 관리자인 PM2를 전역 설치한다. ecosystem.config.js로 5개 에이전트를 독립 프로세스로 실행하기 위한 필수 도구이다.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "e50bb96b-d0f6-44ce-a04d-ff66fbbc4425"
+        }
+      ],
+      "createdAt": "2026-05-11T01:37:26.934Z",
+      "updatedAt": "2026-05-11T01:37:26.934Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "4.1 시스템 환경 준비 섹션",
+          "lineStart": 135,
+          "lineEnd": 145
+        }
+      ],
+      "implementationGuide": "1. `pm2 -v`로 설치 여부 확인\n2. 미설치인 경우: `npm install -g pm2` 실행\n3. `pm2 -v`로 버전 확인",
+      "verificationCriteria": "`pm2 -v`가 정상적으로 버전 번호를 출력해야 한다.",
+      "analysisResult": "ROADMAP.md Phase 4 \"환경 구축\"의 첫 번째 섹션(4.1)인 Windows 개발 환경 준비 작업이다. 현재 프로젝트는 기획 단계로 구현 코드가 없으며, 이 8개 항목은 이후 모든 구현 작업의 선행 조건이다. 태스크는 3개 그룹으로 나뉜다: (A) WSL2→Podman 순서 필요, (B) Node.js→PM2→TypeScript/tsx 순서 필요, (C) Git/절전/Windows Update 독립 실행 가능."
+    },
+    {
+      "id": "44e479a3-d025-44c8-8096-29f7eb32225e",
+      "name": "TypeScript 및 tsx 전역 설치",
+      "description": "TypeScript 컴파일러와 TypeScript 실행기 tsx를 전역 설치한다. 에이전트 개발 및 실행에 필요하다.",
+      "status": "pending",
+      "dependencies": [
+        {
+          "taskId": "e50bb96b-d0f6-44ce-a04d-ff66fbbc4425"
+        }
+      ],
+      "createdAt": "2026-05-11T01:37:26.934Z",
+      "updatedAt": "2026-05-11T01:37:26.934Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "4.1 시스템 환경 준비 섹션",
+          "lineStart": 135,
+          "lineEnd": 145
+        }
+      ],
+      "implementationGuide": "1. `tsc -v`로 설치 여부 확인\n2. 미설치인 경우: `npm install -g typescript tsx` 실행\n3. `tsc -v`, `tsx -v`로 각각 버전 확인",
+      "verificationCriteria": "`tsc -v`와 `tsx -v` 모두 정상적으로 버전 번호를 출력해야 한다.",
+      "analysisResult": "ROADMAP.md Phase 4 \"환경 구축\"의 첫 번째 섹션(4.1)인 Windows 개발 환경 준비 작업이다. 현재 프로젝트는 기획 단계로 구현 코드가 없으며, 이 8개 항목은 이후 모든 구현 작업의 선행 조건이다. 태스크는 3개 그룹으로 나뉜다: (A) WSL2→Podman 순서 필요, (B) Node.js→PM2→TypeScript/tsx 순서 필요, (C) Git/절전/Windows Update 독립 실행 가능."
+    },
+    {
+      "id": "86f9772d-84dc-426f-bca0-c8cc2ba076b1",
+      "name": "PC 절전 모드 비활성화",
+      "description": "자동매매 시스템이 24시간 안정적으로 운영되도록 PC 절전 모드를 비활성화한다.",
+      "notes": "장 중(09:00~15:30) PC가 절전 모드로 전환되면 모든 에이전트 프로세스가 중단됨. 운영 시스템에서 절대 필수.",
+      "status": "pending",
+      "dependencies": [],
+      "createdAt": "2026-05-11T01:37:26.934Z",
+      "updatedAt": "2026-05-11T01:37:26.934Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "4.1 시스템 환경 준비 섹션",
+          "lineStart": 135,
+          "lineEnd": 145
+        }
+      ],
+      "implementationGuide": "1. 제어판 > 하드웨어 및 소리 > 전원 옵션 접속\n2. 현재 전원 관리 옵션의 '설정 변경' 클릭\n3. '컴퓨터를 절전 모드로 설정': 없음으로 변경\n4. '디스플레이 끄기'는 선택 사항 (절전과 무관)\n5. 저장",
+      "verificationCriteria": "제어판 > 전원 옵션에서 절전 모드가 '없음'으로 설정되어 있어야 한다.",
+      "analysisResult": "ROADMAP.md Phase 4 \"환경 구축\"의 첫 번째 섹션(4.1)인 Windows 개발 환경 준비 작업이다. 현재 프로젝트는 기획 단계로 구현 코드가 없으며, 이 8개 항목은 이후 모든 구현 작업의 선행 조건이다. 태스크는 3개 그룹으로 나뉜다: (A) WSL2→Podman 순서 필요, (B) Node.js→PM2→TypeScript/tsx 순서 필요, (C) Git/절전/Windows Update 독립 실행 가능."
+    },
+    {
+      "id": "33d1f39b-77b7-454c-ab0a-4d317805202f",
+      "name": "Windows Update 활성 시간 설정",
+      "description": "Windows Update로 인한 장 중 강제 재부팅을 방지하기 위해 활성 시간을 09:00~16:00으로 설정한다.",
+      "notes": "장 운영 시간(09:00~15:30) 중 Windows Update 재부팅은 치명적 장애를 일으킨다. 활성 시간 내에는 Windows가 재부팅을 강제하지 않음.",
+      "status": "pending",
+      "dependencies": [],
+      "createdAt": "2026-05-11T01:37:26.934Z",
+      "updatedAt": "2026-05-11T01:37:26.934Z",
+      "relatedFiles": [
+        {
+          "path": "docs/ROADMAP.md",
+          "type": "REFERENCE",
+          "description": "4.1 시스템 환경 준비 섹션",
+          "lineStart": 135,
+          "lineEnd": 145
+        }
+      ],
+      "implementationGuide": "1. 설정 > Windows Update > 고급 옵션 접속\n2. '활성 시간' 클릭\n3. '자동으로 조정' 비활성화\n4. 시작 시간: 09:00, 종료 시간: 16:00 입력\n5. 저장",
+      "verificationCriteria": "Windows Update > 고급 옵션 > 활성 시간이 오전 9:00 ~ 오후 4:00으로 설정되어 있어야 한다.",
+      "analysisResult": "ROADMAP.md Phase 4 \"환경 구축\"의 첫 번째 섹션(4.1)인 Windows 개발 환경 준비 작업이다. 현재 프로젝트는 기획 단계로 구현 코드가 없으며, 이 8개 항목은 이후 모든 구현 작업의 선행 조건이다. 태스크는 3개 그룹으로 나뉜다: (A) WSL2→Podman 순서 필요, (B) Node.js→PM2→TypeScript/tsx 순서 필요, (C) Git/절전/Windows Update 독립 실행 가능."
+    }
+  ]
+}
